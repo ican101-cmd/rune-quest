@@ -1200,7 +1200,6 @@ function meet(){
  const f=sceneFloor=floor(),k=guardIndex(f),c=chapters[k],memory=s.duels[k],hero=replies[s.player]
  const retry=memory?.floor===f&&!memory.win
  const boss=f%10===0
- if(!boss&&f%10!==1&&f%10!==5&&!retry){tower();return}
  let text=guards[k][3]
  if(retry){
  text=memory.losses>=3?'連續 '+memory.losses+' 場都沒放棄。我佩服你！':memory.id!==s.id?'換成'+deckName(s.id)+'了？上次的'+deckName(memory.id)+'可是讓我捏了把冷汗。':growth()[1]>memory.rpm?'比上次多了 '+(growth()[1]-memory.rpm)+' RPM！你真的回去練過了。':'又見面了，'+cast[s.player]+'！上次是 '+memory.score[0]+' 比 '+memory.score[1]+'，這次呢？'
@@ -1218,7 +1217,6 @@ function meet(){
  sceneLines[1][1]+=boss?'':' '+hero[2]+'，'+deckName(s.id)+'！'
  if(boss)sceneLines[2][1]+=' '+['衝吧','封鎖全場','捲起旋風','跟上節拍','燃燒吧','掀起巨浪','突破極限','展開攻勢','鎖定勝利','登上巔峰'][k]+'，'+battleName(rivalAt(f).i)+'！'
  if(boss)sceneLines.push([true,hero[2]+'，'+deckName(s.id)+'！'])
- if(f%10===5)sceneLines=sceneLines.slice(0,2)
  sceneStep=0
  sound(240,1450,.44,.44,'air');sound(95+k*9,50,.48,.25)
  showLine()
@@ -1227,7 +1225,6 @@ function showLine(){
  clearInterval(typing);typing=null
  const k=guardIndex(sceneFloor),[name,title,hue]=guards[k],c=chapters[k]
  if(sceneStep>=sceneLines.length){
- if(sceneFloor%10===5){tower();return}
  if(sceneFloor%10===0)[165,247,330,494].forEach((v,i)=>sound(v,v,.6,.18,'triangle',i*.14))
  view('versus','<div class="faceOff" style="--tone:'+hue+'">'+face(s.player)+'<em>VS</em>'+portrait(k)+'</div><div class="row"><b>'+cast[s.player]+'</b><strong>'+name+'</strong></div>'+(sceneFloor%10===0?'<div class="aceIntro">'+thumbBattle(rivalAt(sceneFloor).i)+'<b>♛ '+(sceneFloor===100?'世界冠軍':'守塔王牌')+'</b></div>':'')+'<p>'+deckName(s.id)+'　VS　'+battleName(rivalAt(sceneFloor).i)+'</p>'+btn('接受挑戰','tower()',true),'',false)
  sound(110,38,.38,.34);sound(600,3400,.25,.35,'air');return
@@ -1309,7 +1306,7 @@ function clash(t){
 function result(){
  if(Math.max(...score)<4){battle();return}
  const f=finale.floor
- view('result',(finale.daily?'<b>今日任務 🪙 +'+finale.daily+'</b>':'')+aftermath(f)+'<h2>'+(won?f===100?'世界冠軍！':'晉級成功！':'再接再厲！')+'</h2>'+(finale.reward?'<strong style="color:#ffdd68">🪙 首次通關 +'+finale.reward.toLocaleString('en-US')+'</strong>':'')+'<p>'+score.join(' 比 ')+'　·　'+(won?f===100?'完成 100 層':f%10===0?'獲得徽章與限定色 · 前往 '+floor()+' F':'前往 '+floor()+' F':'保留本層，回訓練場提升轉速')+'</p>'+(finale.newItem?btn('🔓 '+battleName(enemy)+'　🪙 '+price[enemy]+' · 查看商品','fullShop();product('+enemy+')'):'')+btn(won?f===100?'回到高塔':'挑戰下一層':'再次挑戰',won?f===100?'ascent()':f%10===0?'advanceTower()':'meet()':'retryMatch()',true)+btn('回基地','home()')+btn('回訓練場','train()'),f+' F　◆　'+battleName(won?s.id:enemy)+' 勝出')
+ view('result',(finale.daily?'<b>今日任務 🪙 +'+finale.daily+'</b>':'')+aftermath(f)+'<h2>'+(won?f===100?'世界冠軍！':'晉級成功！':'再接再厲！')+'</h2>'+(finale.reward?'<strong style="color:#ffdd68">🪙 首次通關 +'+finale.reward.toLocaleString('en-US')+'</strong>':'')+'<p>'+score.join(' 比 ')+'　·　'+(won?f===100?'完成 100 層':f%10===0?'獲得徽章與限定色 · 前往 '+floor()+' F':'前往 '+floor()+' F':'保留本層，回訓練場提升轉速')+'</p>'+(finale.newItem?btn('🔓 '+battleName(enemy)+'　🪙 '+price[enemy]+' · 查看商品','fullShop();product('+enemy+')'):'')+btn(won?f===100?'回到高塔':'挑戰下一層':'再次挑戰',won?f===100?'ascent()':f%10===0?'advanceTower()':'meet()':'meet()',true)+btn('回基地','home()')+btn('回訓練場','train()'),f+' F　◆　'+battleName(won?s.id:enemy)+' 勝出')
 }
 let finale
 function beginFinale(t){
@@ -1730,7 +1727,6 @@ function comboFX(){
  div.className='e'+(streak>=7?7:streak>=5?5:streak>=3?3:0)
  div.innerHTML=thumb(s.id??2)+'<div><b>'+(streak?streak+' COMBO':launch?'發射充能':'能量充能')+'</b><progress max="'+deck.length+'" value="'+answers.filter(a=>a.ok).length+'"></progress></div>'+(launch?'':active()?'<strong>+'+Math.min(5000-active().xp,trainingXP(answers))+' EXP</strong>':'')
 }
-function retryMatch(){enemy=rivalAt(floor()).i;quiz(true)}
 function advanceTower(){
  if(reduced){meet();return}
  view('lift','<div class="lift"><small>高塔升降梯</small><h2>'+floor()+' F</h2></div>','',false)
