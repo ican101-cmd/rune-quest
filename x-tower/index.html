@@ -136,7 +136,15 @@ main[data-screen=ascent] #panel{padding:0;overflow:hidden}
 @keyframes stamp{from{transform:scale(2);opacity:0}70%{transform:scale(.9)}}
 @keyframes glimmer{to{text-shadow:0 0 18px #ffd260;filter:brightness(1.6)}}
 @keyframes rattle{25%,75%{transform:translateX(4px)}50%{transform:translateX(-4px)}}}
-.mystery{display:inline-grid;place-items:center;border-radius:50%;border:2px solid #76d9ff;background:radial-gradient(circle at 38% 30%,#355293,#100e32);color:#bef6ff;text-shadow:0 0 9px #30cfff;width:40px;height:40px;flex:none;font:bold 27px system-ui}#box .mystery{width:82px;height:82px;font-size:54px}.tile.sealed small{color:#ffdc92!important}</style>
+.mystery{display:inline-grid;place-items:center;border-radius:50%;border:2px solid #76d9ff;background:radial-gradient(circle at 38% 30%,#355293,#100e32);color:#bef6ff;text-shadow:0 0 9px #30cfff;width:40px;height:40px;flex:none;font:bold 27px system-ui}#box .mystery{width:82px;height:82px;font-size:54px}.tile.sealed small{color:#ffdc92!important}main[data-screen=profiles] header{justify-content:center}main[data-screen=profiles] #player{display:none}#sound[hidden]{display:none}
+.slotList{display:grid;gap:12px;max-width:460px;margin:20px auto}
+#panel .slotCard{display:grid;width:100%;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;text-align:left;background:linear-gradient(110deg,#193457,#09172d);border:1px solid #41648b;border-left:4px solid var(--t);padding:13px 10px;margin:0;color:white}
+.slotCard .face,.slotCard .plus{width:clamp(48px,16vw,76px);aspect-ratio:1;border-radius:16px;border:1px solid var(--t)}
+.slotCard .plus{display:grid;place-items:center;font-size:30px;border-style:dashed}
+.slotCard strong{display:block;font-size:18px;margin:4px 0;overflow-wrap:anywhere}
+.slotCard small{font-size:12px;color:#c5d8ef}
+.slotCard b,.slotCard .plus,.slotCard small:first-child{color:var(--t)}
+</style>
 <main><header><h1><i>⚡</i> X 巨塔</h1><div id="player"></div><span id="wins"></span><button id="sound" aria-label="戰鬥音效"></button><button id="settings" aria-haspopup="dialog">⚙ 設定</button></header>
 <div id="stage"><div id="hud" class="row"><div class="side"><span id="me"></span><progress id="hp0" max="100"></progress></div><i>VS</i><div class="side"><span id="cpu"></span><progress id="hp1" max="100"></progress></div></div><canvas id="arena" width="1440" height="720"></canvas><div id="call" aria-live="polite"></div></div>
 <section id="panel"></section><nav id="tools"><button data-page="home" onclick="home()">基地</button><button data-page="train" onclick="train()">訓練</button><button data-page="shop" onclick="shop()">商店</button><button data-page="tower" onclick="ascent()">巨塔</button></nav><div id="foot"></div></main><dialog id="box"></dialog>
@@ -523,13 +531,54 @@ function stadium(){
  C.restore()
 }
 
-const key='spin-tower-1',nums=[1,2,3,4,5,6,7,8,9],all=nums.flatMap(a=>nums.map(b=>[a,b]))
+const nums=[1,2,3,4,5,6,7,8,9],all=nums.flatMap(a=>nums.map(b=>[a,b]))
 function freshGame(){return {duels:{},player:null,sound:true,skin:false,id:null,bag:{},gold:0,cleared:0,history:{},mode:0}}
 let s=freshGame(),saved=true
-try{Object.assign(s,JSON.parse(localStorage.getItem(key)))}catch{saved=false}
 function trainingLog(){return {rounds:0,questions:0,correct:0}}
-for(const top of Object.values(s.bag)){
- if(!top.log)top.log={...trainingLog(),legacy:true}
+let slot=0,key=null
+const slotKey=n=>'spin-tower-'+n
+function loadPlayer(n){
+ const data=Object.assign(freshGame(),JSON.parse(localStorage.getItem(slotKey(n))))
+ for(const top of Object.values(data.bag)){
+  if(!top.log)top.log={...trainingLog(),legacy:true}
+ }
+ return data
+}
+function profiles(){
+ if(slot&&!saved&&s.player!==null){
+  save()
+  if(!saved){popup('尚未儲存','請先下載備份，避免進度遺失。'+btn('下載備份','backup()'));return}
+ }
+ $('box').close()
+ slot=0;key=null;ready=false;bookFilter=-1
+ const cards=[1,2,3].map(n=>{
+  let d
+  try{d=loadPlayer(n)}catch{return '<button disabled>玩家 '+n+' · 無法讀取</button>'}
+  const used=d.player!==null
+  return '<button class="slotCard" style="--t:'+(tones[d.player]||'#6ecbed')+'" onclick="openPlayer('+n+')">'+(used?face(d.player):'<span class="plus">＋</span>')+'<span><small>玩家 '+n+'</small><strong id="slotName'+n+'">'+(used?cast[d.player]:'建立新選手')+'</strong><small>'+(used?'通關 '+d.cleared+' 層　🪙 '+d.gold+'　陀螺 '+Object.keys(d.bag).length+' 顆':'選擇你的角色')+'</small></span><b>❯</b></button>'
+ }).join('')
+ view('profiles','<h2>今天誰要挑戰？</h2><div class="slotList">'+cards+'</div>','',false)
+ for(const n of [1,2,3]){
+  const el=$('slotName'+n)
+  if(el){const d=loadPlayer(n);if(d.player!==null&&d.nickname)el.textContent=d.nickname+' · '+cast[d.player]}
+ }
+ $('foot').textContent='三份進度分開儲存在此瀏覽器'
+}
+function openPlayer(n){
+ if(slot||![1,2,3].includes(n))return
+ try{s=loadPlayer(n)}catch{popup('無法讀取','請確認瀏覽器允許儲存資料。');return}
+ slot=n;key=slotKey(n);saved=true
+ if(bus)bus.gain.value=s.sound?.48:0
+ home()
+}
+function renamePlayer(){
+ popup('玩家 '+slot+' 的暱稱','<input id="nick" placeholder="最多 8 個字" maxlength="8" style="width:90%;font-size:18px;padding:10px;border-radius:10px">'+btn('儲存','commitName()',true))
+ $('nick').value=s.nickname||''
+ $('nick').focus()
+}
+function commitName(){
+ s.nickname=$('nick').value.trim().slice(0,8)
+ save();$('box').close()
 }
 function trainingXP(rows){
  const total=rows.reduce((sum,x)=>sum+(!x.ok?0:x.sec<=3?5:x.sec<=5?4:3),0)
@@ -542,9 +591,10 @@ function logView(a){
 let phase,enemy,deck,answers,startTime,ready,launch,score,base,hp,clock,round,who,miss,ended,particles=[],paths,impact,hit,turnAngle,finishType,shown,won
 const active=()=>s.bag[s.id],rank=()=>s.cleared>=50?2:s.cleared>=10?1:0
 function save(){
- try{localStorage.setItem(key,JSON.stringify(s))}catch{saved=false}
+ if(!slot)return
+ try{localStorage.setItem(key,JSON.stringify(s));saved=true}catch{saved=false}
  $('wins').textContent='🪙 '+s.gold+'　｜　'+(s.cleared===100?'🏆 冠軍':floor()+' F')
- $('foot').textContent=saved?'進度儲存在此瀏覽器':'無法儲存，離開前請留意'
+ $('foot').textContent=saved?'玩家 '+slot+(s.nickname?' · '+s.nickname:'')+'　進度已儲存':'無法儲存，離開前請留意'
 }
 function floor(){return Math.min(100,s.cleared+1)}
 function growth(i=s.id){
@@ -561,11 +611,11 @@ function deckName(i){return unlocked(i)?tops[i][0]:'？'}
 const cast=['蒼翼','焰心','疾風','紫星','赤焰','海音','雷隼','桃星'],tones=['#42eaff','#ff9964','#a6fa56','#d49aff','#ff6065','#40efde','#ffdf54','#ff81cc']
 const face=i=>'<span class="face'+(i>=4?' extra':'')+'" style="background-position:'+(i%2*100)+'% '+(i%4>1?100:0)+'%"></span>'
 function choose(){
- view('choose','<small>九九乘法 ・ 陀螺對抗賽</small><h2>選擇你的選手</h2><div class="roster">'+cast.map((name,i)=>'<button style="--tone:'+tones[i]+'" onclick="confirmPlayer('+i+')">'+face(i)+'<strong>'+name+'</strong></button>').join('')+'</div><p>選手能力相同。確認後只有重設遊戲才能重選。</p>'+btn('從備份還原','pickBackup()')+'<input id="fileIn" type="file" accept=".json,application/json" hidden onchange="restore(this.files[0])">','',false)
+ view('choose',btn('‹ 玩家 '+slot+' · 切換玩家','profiles()')+'<h2>選擇你的選手</h2><div class="roster">'+cast.map((name,i)=>'<button style="--tone:'+tones[i]+'" onclick="confirmPlayer('+i+')">'+face(i)+'<strong>'+name+'</strong></button>').join('')+'</div><p>選手能力相同。確認後只有重設遊戲才能重選。</p>'+btn('從備份還原','pickBackup()')+'<input id="fileIn" type="file" accept=".json,application/json" hidden onchange="restore(this.files[0])">','',false)
 }
 function confirmPlayer(i){
  if(s.player!==null)return
- popup('選擇'+cast[i]+'？',face(i)+'<p>確認後，'+cast[i]+'將代表你出賽。<br>重新選角需要清除所有遊戲進度。</p>'+btn('確定選擇'+cast[i],'lockPlayer('+i+')',true))
+ popup('選擇'+cast[i]+'？',face(i)+'<p>確認後，'+cast[i]+'將代表你出賽。<br>重選角色需要重設玩家 '+slot+' 的進度。</p>'+btn('確定選擇'+cast[i],'lockPlayer('+i+')',true))
  $('close').textContent='再看看';$('close').focus()
 }
 function lockPlayer(i){
@@ -653,8 +703,9 @@ function contact(){
 function view(name,html,call='',nav=true){
  document.querySelector("main").dataset.screen=name
  const changed=phase!==name
- const picking=name==='choose'
- $('player').innerHTML=picking?'':face(s.player)+cast[s.player]
+ const picking=name==='choose'||name==='profiles'
+ $('sound').hidden=name==='profiles'
+ $('player').innerHTML=picking?'':face(s.player)+slot+' · '+cast[s.player]
  $('player').style.setProperty('--accent',tones[s.player]||'#fff')
  document.querySelector('h1').hidden=!picking
  $('wins').hidden=picking
@@ -1314,7 +1365,7 @@ function personal(){
 function backup(){
  const url=URL.createObjectURL(new Blob([JSON.stringify({format:'xtower-v1',data:s})],{type:'application/json'}))
  const link=document.createElement('a')
- link.href=url;link.download='X巨塔-'+cast[s.player]+'-'+Date.now()+'.json'
+ link.href=url;link.download='X巨塔-玩家'+slot+'-'+cast[s.player]+'-'+Date.now()+'.json'
  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 function readGame(text){
@@ -1340,14 +1391,17 @@ function readGame(text){
  check(/^[0-9]$/.test(k)&&obj(v)&&int(v.floor,100)&&guardIndex(v.floor)===+k&&typeof v.win==='boolean'&&int(v.losses)&&int(v.rpm,12000)&&int(v.id,models.length-1)&&Array.isArray(v.score)&&v.score.length===2&&v.score.every(x=>int(x,6)))
  next.duels[k]={floor:v.floor,win:v.win,score:v.score,rpm:v.rpm,id:v.id,losses:v.losses}
  }
+ if(typeof d.nickname==='string')next.nickname=d.nickname.slice(0,8)
  return next
 }
 async function restore(file){
  if(!file)return
+ const target=key
  let next
  try{if(file.size>500000)throw Error();next=readGame(await file.text())}
  catch{popup('無法讀取備份','<p>請選擇由 X 巨塔匯出的 JSON 檔。原本的進度已保留。</p>');return}
- popup('還原存檔？','<p>'+cast[next.player]+'　·　已通過 '+next.cleared+' 層<br>'+Object.keys(next.bag).length+' 顆陀螺　·　'+next.gold+' 金幣</p><p>這會覆蓋目前的選手和全部進度，建議先備份。</p><button id="restoreNow" class="danger">確認覆蓋</button>')
+ if(target!==key)return
+ popup('還原存檔？','<p>'+cast[next.player]+'　·　已通過 '+next.cleared+' 層<br>'+Object.keys(next.bag).length+' 顆陀螺　·　'+next.gold+' 金幣</p><p>只會覆蓋玩家 '+slot+' 的紀錄，其他玩家不受影響。</p><button id="restoreNow" class="danger">確認覆蓋</button>')
  $('close').textContent='取消';$('close').focus()
  $('restoreNow').onclick=()=>{
  try{localStorage.setItem(key,JSON.stringify(next))}catch{popup('還原失敗','無法寫入存檔，已保留原本進度。');return}
@@ -1356,10 +1410,10 @@ async function restore(file){
  }
 }
 function settings(){
- popup('遊戲設定','<div class="prefs">'+btn('戰鬥音效　'+(s.sound?'開啟':'關閉'),'toggleAudio()')+btn('玩法說明','guide()')+btn('成就與徽章','mapView()')+btn('個人統計','personal()')+btn('下載備份','backup()')+btn('還原備份','pickBackup()')+'</div><input id="fileIn" type="file" accept=".json,application/json" hidden onchange="restore(this.files[0])"><button id="reset" class="danger">重設遊戲</button>')
+ popup('玩家 '+slot+' · 遊戲設定',btn('切換玩家','profiles()',true)+btn('修改暱稱','renamePlayer()')+'<div class="prefs">'+btn('戰鬥音效　'+(s.sound?'開啟':'關閉'),'toggleAudio()')+btn('玩法說明','guide()')+btn('成就與徽章','mapView()')+btn('個人統計','personal()')+btn('下載備份','backup()')+btn('還原備份','pickBackup()')+'</div><input id="fileIn" type="file" accept=".json,application/json" hidden onchange="restore(this.files[0])"><button id="reset" class="danger">重設玩家 '+slot+' 的進度</button>')
  $('close').focus()
  $('reset').onclick=()=>{
-  popup('確定要重設遊戲嗎？','<p>這會清除本瀏覽器的 X 巨塔選手、金幣、陀螺、經驗、訓練履歷、乘法熟練度和爬塔進度，從第 1 層重新開始。</p><p>清除後無法復原。</p><button class="danger" id="confirmReset">確認清除進度</button>')
+  popup('確定重設玩家 '+slot+'？','<p>其他玩家的紀錄會保留。只清除此玩家的選手、金幣、陀螺、經驗、訓練履歷、乘法熟練度和爬塔進度，從第 1 層重新開始。</p><p>清除後無法復原。</p><button class="danger" id="confirmReset">確認清除進度</button>')
   $('close').textContent='取消'
   $('close').focus()
   $('confirmReset').onclick=()=>{
@@ -1378,4 +1432,4 @@ function popup(title,body){
  $('close').onclick=()=>$('box').close()
  if(!$('box').open)$('box').showModal();$('box').scrollTop=0
 }
-home();requestAnimationFrame(frame)</script></html>
+profiles();requestAnimationFrame(frame)</script></html>
