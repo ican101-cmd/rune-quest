@@ -597,12 +597,25 @@ function save(){
  $('foot').textContent=saved?'玩家 '+slot+(s.nickname?' · '+s.nickname:'')+'　進度已儲存':'無法儲存，離開前請留意'
 }
 function floor(){return Math.min(100,s.cleared+1)}
+function initialRPM(i){
+ const f=unlockFloor[i]||0
+ if(!f)return 2000
+ if(f===100)return 5500
+ if(f%10===0)return [3500,3700,3900,4100,4300,4500,4700,4850,5000][f/10-1]
+ const [first,last,start]=f<30?[1,29,2000]:f<60?[31,59,2500]:[61,99,3000]
+ return start+10*Math.round(50*(f-first)/(last-first))
+}
 function growth(i=s.id){
  const xp=s.bag[i]?.xp||0
- const marks=[[0,1,2000],[300,5,4000],[1000,10,6000],[2000,15,8000],[3500,20,10000],[5000,25,12000]]
+ const marks=[[0,1],[300,5],[1000,10],[2000,15],[3500,20],[5000,25]]
+ const start=initialRPM(i)
+ // Each training milestone earns one fifth of the remaining range from start to cap.
  for(let j=1;j<marks.length;j++){
- const [x,l,r]=marks[j-1],[y,k,t]=marks[j]
- if(xp<y)return [Math.floor(l+(xp-x)*(k-l)/(y-x)),Math.round(r+(xp-x)*(t-r)/(y-x)),y]
+ const [x,l]=marks[j-1],[y,k]=marks[j]
+ if(xp<y){
+ const fraction=(xp-x)/(y-x)
+ return [Math.floor(l+fraction*(k-l)),Math.round(start+(12000-start)*(j-1+fraction)/5),y]
+ }
  }
  return [25,12000,5000]
 }
@@ -801,7 +814,7 @@ function product(i){
  const values=j=>[...attributes[j],models[j][7]]
  const current=active()&&i!==s.id?values(s.id):null
  const table='<table><tr><th>屬性</th><th>'+deckName(i)+'</th>'+(current?'<th>'+deckName(s.id)+'<br><small>裝備中</small></th>':'')+'</tr>'+values(i).map((v,j)=>'<tr><td>'+['攻擊','防禦','持久','衝刺'][j]+'</td><td>'+v+'</td>'+(current?'<td>'+current[j]+'</td>':'')+'</tr>').join('')+'</table>'
- popup(deckName(i)+' · '+models[i][4]+'型',thumb(i)+table+(s.bag[i]?'':'<progress aria-label="購買存款進度" max="'+price[i]+'" value="'+Math.min(price[i],s.gold)+'"></progress>')+'<p>'+(s.bag[i]?'已擁有': '售價 🪙 '+price[i]+'　·　初始 2,000 RPM')+'</p>'+(!s.bag[i]?btn(s.gold>=price[i]?'購買':'還差 '+(price[i]-s.gold)+' 金幣','confirmBuy('+i+')',true,s.gold<price[i]):'')+btn('查看 3D 零件','info('+i+')'))
+ popup(deckName(i)+' · '+models[i][4]+'型',thumb(i)+table+(s.bag[i]?'':'<progress aria-label="購買存款進度" max="'+price[i]+'" value="'+Math.min(price[i],s.gold)+'"></progress>')+'<p>'+(s.bag[i]?'已擁有': '售價 🪙 '+price[i]+'　·　初始 '+initialRPM(i).toLocaleString('en-US')+' RPM')+'</p>'+(!s.bag[i]?btn(s.gold>=price[i]?'購買':'還差 '+(price[i]-s.gold)+' 金幣','confirmBuy('+i+')',true,s.gold<price[i]):'')+btn('查看 3D 零件','info('+i+')'))
 }
 function confirmBuy(i){
  if(!canBuy(i))return
@@ -814,7 +827,7 @@ function buy(i){
  const first=!active()
  if(first)s.id=i
  shop()
- popup('已購入'+deckName(i),thumb(i)+'<p>Lv.1　·　0 EXP　·　2,000 RPM</p>'+(first?'<p>第一顆陀螺已自動裝備。</p>':'<p>要換下'+deckName(s.id)+'嗎？</p>')+btn(first?'回基地':'立即裝備','selectTop('+i+')',true))
+ popup('已購入'+deckName(i),thumb(i)+'<p>Lv.1　·　0 EXP　·　'+initialRPM(i).toLocaleString('en-US')+' RPM</p>'+(first?'<p>第一顆陀螺已自動裝備。</p>':'<p>要換下'+deckName(s.id)+'嗎？</p>')+btn(first?'回基地':'立即裝備','selectTop('+i+')',true))
  $('close').textContent=first?'繼續逛':'保留原裝備'
 }
 const weak=()=>all.filter(pair=>{let v=s.history[pair];return v&&(v.lastWrong||v.avg>5||v.ok/v.n<.8)})
@@ -824,7 +837,7 @@ function record(){
  return '<span style="background:'+(v?v.lastWrong||v.avg>5||v.ok/v.n<.8?'#904431':'#156557':'#233961')+'">'+(v?Math.round(100*v.ok/v.n):'–')+'</span>'
  }).join('')).join('')+'</div><p>橘色為待加強，綠色為熟練，橫線代表尚未練習。<br>目前有 '+weak().length+' 題可加強。</p>')
 }
-function guide(){popup('X 巨塔訓練手冊','<p>在基地點陀螺卡片換裝，點上方大圖看履歷和屬性。訓練與巨塔共用裝備。設定中可下載備份或還原。</p><p>訓練每題答對得 5 金幣，3 秒內另加 2，超過 3 秒至 5 秒另加 1。連對 5 題加 8（每輪一次），全對再加 15。倍率只影響金幣。答錯不扣錢。</p><p>商店購入後從 0 EXP、2,000 RPM 起步。只有裝備中的陀螺能獲得訓練經驗。答對每題得 3 EXP，5 秒內得 4 EXP，3 秒內得 5 EXP。十題全對再加 10 EXP，每輪最多 60 EXP。戰前測驗不計入履歷或經驗。累積 5,000 EXP 可達 Lv.25、12,000 RPM。</p><p>戰前 3 題每題六選一，至少有一題是 6～9 的相乘。'+launchRules+'同一場沿用這次發射。</p><p>旋轉終結 1 分，出界或爆裂 2 分，極限終結 3 分。先得 4 分晉級。每 10 層有守門人，戰敗不扣錢也不掉層。</p>')}
+function guide(){popup('X 巨塔訓練手冊','<p>在基地點陀螺卡片換裝，點上方大圖看履歷和屬性。訓練與巨塔共用裝備。設定中可下載備份或還原。</p><p>訓練每題答對得 5 金幣，3 秒內另加 2，超過 3 秒至 5 秒另加 1。連對 5 題加 8（每輪一次），全對再加 15。倍率只影響金幣。答錯不扣錢。</p><p>新陀螺從 0 EXP 起步。初始轉速依解鎖樓層而定，普通款 2,000～3,500 RPM，王牌 3,500～5,000 RPM，冠軍王牌 5,500 RPM。只有裝備中的陀螺能獲得訓練經驗。答對每題得 3 EXP，5 秒內得 4 EXP，3 秒內得 5 EXP。十題全對再加 10 EXP，每輪最多 60 EXP。戰前測驗不計入履歷或經驗。累積 5,000 EXP 可達 Lv.25、12,000 RPM。</p><p>戰前 3 題每題六選一，至少有一題是 6～9 的相乘。'+launchRules+'同一場沿用這次發射。</p><p>旋轉終結 1 分，出界或爆裂 2 分，極限終結 3 分。先得 4 分晉級。每 10 層有守門人，戰敗不扣錢也不掉層。</p>')}
 function train(){
  const count=weak().length
  if(s.mode===10&&!count)s.mode=0
