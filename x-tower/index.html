@@ -550,14 +550,18 @@ function tintPixels(data,tier){
  data[i]=1.3*R-.3*y;data[i+1]=1.3*G-.3*y;data[i+2]=1.3*B-.3*y
  }
 }
-function topDraw(id,x,y,r,a,lv,tilt=.88,tier=id===s.id?skinTier():0,part=-1){
+function topDraw(id,x,y,r,a,lv,tilt=.88,tier=id===s.id?skinTier():0,part=-1,side=0){
  const size=r<90?(lightMode?124:168):r===106?720:lightMode?292:412
- if(!buffers.has(size)){
+ // Keep independently composited sources for each side and burst part.
+ // One buffer per role, replaced on model or resolution changes.
+ const slotKey=side*4+part+1
+ const prev=buffers.get(slotKey)
+ if(!prev||prev.id!==id||prev.el.width!==size){
  let el=document.createElement('canvas');el.width=el.height=size
  let ctx=el.getContext('2d')
- buffers.set(size,{el,ctx,img:ctx.createImageData(size,size),depth:new Float32Array(size*size)})
+ buffers.set(slotKey,{id,el,ctx,img:ctx.createImageData(size,size),depth:new Float32Array(size*size)})
  }
- const {el,ctx,img,depth}=buffers.get(size),pixels=new Uint32Array(img.data.buffer)
+ const {el,ctx,img,depth}=buffers.get(slotKey),pixels=new Uint32Array(img.data.buffer)
  pixels.fill(0);depth.fill(-Infinity)
  const mesh=geometry[id]??=build(id),ca=Math.cos(a),sa=Math.sin(a),h=Math.sqrt(1-tilt*tilt),scale=size/222
  const points=mesh.verts.map(([u,v,z])=>{
@@ -605,7 +609,7 @@ function inspect(i){
  let canvas=$('detail'),ctx=canvas.getContext('2d')
  function update(){
  let prev=C;C=ctx
- try{C.setTransform(4,0,0,4,0,0);C.clearRect(0,0,240,240);topDraw(i,120,111,106,+$('angle').value/100,rank(),+$('tilt').value/100)}
+ try{C.setTransform(4,0,0,4,0,0);C.clearRect(0,0,240,240);topDraw(i,120,111,106,+$('angle').value/100,rank(),+$('tilt').value/100,i===s.id?skinTier():0,-1,2)}
  finally{C=prev}
  }
  canvas.style.touchAction='none'
@@ -696,7 +700,7 @@ function logView(a){
  const log=a.log
  return '<small>訓練履歷'+(log.legacy?'（更新後）':'')+'　'+log.rounds+' 輪　·　'+log.questions+' 題　·　答對 '+log.correct+' 題</small>'
 }
-let phase,enemy,deck,answers,startTime,ready,launch,score,base,hp,clock,round,who,miss,ended,particles=[],paths,impact,hit,turnAngle,finishType,shown,won
+let phase,enemy,deck,answers,startTime,ready,launch,score,base,hp,clock,round,who,miss,ended,particles=[],paths,impact,hit,turnAngle,finishType,won
 const active=()=>s.bag[s.id],rank=()=>s.cleared>=50?2:s.cleared>=10?1:0
 function save(){
  if(!slot)return
@@ -841,6 +845,11 @@ function view(name,html,call='',nav=true){
  }else{for(const attr of ['role','tabindex','aria-label'])$('arena').removeAttribute(attr)}
  $('settings').hidden=!nav;phase=name;$('panel').innerHTML=html;$('call').textContent=call
  $('pilot').innerHTML=name==='home'?face(s.player):''
+ // Never display a previous match while waiting for the throttled animation loop.
+ if(call){
+  if(name==='battle'){C.clearRect(0,0,1440,720);lastFrame=-Infinity}
+  else{lastFrame=now();render(lastFrame)}
+ }
  $('stage').hidden=!call;$('stage').className=name==='battle'?'live':'mini'
  $('tools').style.display=nav?'flex':'none'
  for(let b of $('tools').children)b.classList.toggle('pick',b.dataset.page===name)
@@ -899,7 +908,6 @@ function showCompare(){popup('我的陀螺',compareTops())}
 function trainOwned(i){if(s.bag[i]){$('box').close();s.id=i;train()}}
 function home(){
  if(!cast[s.player]){choose();return}
- shown=s.id??2
  if(!active()){
  view('home','<h2>取得第一顆陀螺</h2><p>完成乘法訓練，存到 80 金幣就能買魔導幻箭。</p><progress max="80" value="'+s.gold+'"></progress><p>'+s.gold+' / 80 金幣</p>'+btn(s.gold>=80?'去商店挑選':'先練 10 題',s.gold>=80?'fullShop()':'train()',true)+missionButton(),'新手目標　◆　魔導幻箭')
  return
@@ -911,8 +919,8 @@ function home(){
  <div class="pair">${btn('⚡ 乘法訓練','train()',true)}${btn('挑戰 '+floor()+' F','meet()')}</div>
  ${saving()}<div class="baseTools">${btn('收藏 '+Object.keys(s.bag).length+'/100','quickSwap()')}${btn('戰力比較','showCompare()')}${s.cleared>=10?btn(s.skin?'原色':'限定色','s.skin=!s.skin;home()'):''}</div>${missionButton()}`,'點陀螺查看 3D'+(many?'　·　左右滑動換裝':''))
 }
-$('arena').onclick=()=>{if(phase==='home'&&!swiped)info(shown)}
-$('arena').onkeydown=e=>{if(phase==='home'&&['Enter',' '].includes(e.key)){e.preventDefault();info(shown)}}
+$('arena').onclick=()=>{if(phase==='home'&&!swiped)info(s.id??2)}
+$('arena').onkeydown=e=>{if(phase==='home'&&['Enter',' '].includes(e.key)){e.preventDefault();info(s.id??2)}}
 let bookFilter=-1
 function unlocked(i){return !!s.bag[i]||unlockFloor[i]<=s.cleared}
 function canBuy(i){return unlocked(i)&&!s.bag[i]&&s.gold>=price[i]}
@@ -1402,7 +1410,7 @@ function cinematic(t){
  const d=(a+p*T/3),flight=Math.sin(Math.PI*burst)
  C.save();C.translate(x+Math.cos(d)*burst*122,y+Math.sin(d)*burst*110-flight*65)
  C.rotate(burst*(p-1)*5)
- topDraw(id,0,0,radius,spin+burst*(p+1)*2,j?0:rank(),.88-.5*flight,j?0:matchSkin,p)
+ topDraw(id,0,0,radius,spin+burst*(p+1)*2,j?0:rank(),.88-.5*flight,j?0:matchSkin,p,j)
  C.restore()
  }
  radius=0
@@ -1416,7 +1424,7 @@ function cinematic(t){
  }
  C.restore()
  }
- if(radius>2)topDraw(id,x,y,radius,spin*models[id][5],j?0:rank(),tilt,j?0:matchSkin)
+ if(radius>2)topDraw(id,x,y,radius,spin*models[id][5],j?0:rank(),tilt,j?0:matchSkin,-1,j)
  C.restore()
  }
  if(reveal>0){
@@ -1482,9 +1490,9 @@ function fight(t){
  if(broken&&!reduced){
  for(let p=2;p>=0;p--){
  const d=p*T/3+orbit
- topDraw(id,x+Math.cos(d)*slow*88,y+Math.sin(d)*slow*75,56,angle+p*slow*5,j?0:rank(),.88-.56*slow,j?0:matchSkin,p)
+ topDraw(id,x+Math.cos(d)*slow*88,y+Math.sin(d)*slow*75,56,angle+p*slow*5,j?0:rank(),.88-.56*slow,j?0:matchSkin,p,j)
  }
- }else topDraw(id,x,y,56+slow*9,angle,j?0:rank(),finish&&j!==who&&finishType==='旋轉'?.88-.5*slow:.88,j?0:matchSkin)
+ }else topDraw(id,x,y,56+slow*9,angle,j?0:rank(),finish&&j!==who&&finishType==='旋轉'?.88-.5*slow:.88,j?0:matchSkin,-1,j)
  }
  particles=particles.filter(p=>t-p[2]<520)
  for(let [x,y,start,col] of particles){
@@ -1501,11 +1509,12 @@ function fight(t){
 function render(t){
  C.setTransform(2,0,0,2,0,0);C.clearRect(0,0,720,360)
  if(phase==='battle'){fight(t);return}
- if(phase==="result"){stadium();topDraw(won?s.id:enemy,360,180,149,reduced?0:t*.0007,won?rank():0,.88,won?matchSkin:0);return}
+ if(phase==="result"){stadium();topDraw(won?s.id:enemy,360,180,149,reduced?0:t*.0007,won?rank():0,.88,won?matchSkin:0,-1,won?0:1);return}
  stadium()
- if(!['tower','launch'].includes(phase)){topDraw(shown??2,360,180,152,reduced?0:Math.sin(t/1300)*.42,rank());return}
- for(let j=0;j<2;j++)topDraw(j?enemy:s.id,190+j*340,180,119,(reduced?0:Math.sin(t/1500)*.27)*(j?-1:1),j?0:rank(),.88,j?0:skinTier())
+ if(!['tower','launch'].includes(phase)){topDraw(s.id??2,360,180,152,reduced?0:Math.sin(t/1300)*.42,rank());return}
+ for(let j=0;j<2;j++)topDraw(j?enemy:s.id,190+j*340,180,119,(reduced?0:Math.sin(t/1500)*.27)*(j?-1:1),j?0:rank(),.88,j?0:skinTier(),-1,j)
  C.font='italic 900 45px system-ui';C.textAlign='center';C.fillStyle='#fff';C.fillText('VS',360,195)
+ if(s.id===enemy){C.font='bold 24px system-ui';C.fillStyle='#ffe081';C.fillText('同款對決',360,236)}
 }
 let lastFrame=-100;function frame(t){if(!$("stage").hidden&&(phase==="battle"||(!$("box").open&&t-lastFrame>70))){const begin=now();render(t);lastFrame=t;if(phase==='battle'&&now()-begin>32&&++slowFrames>8)lightMode=true}requestAnimationFrame(frame)}
 function toggleAudio(){$('sound').click();settings()}
