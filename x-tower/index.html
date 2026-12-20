@@ -144,7 +144,7 @@ main[data-screen=ascent] #panel{padding:0;overflow:hidden}
 .slotCard strong{display:block;font-size:18px;margin:4px 0;overflow-wrap:anywhere}
 .slotCard small{font-size:12px;color:#c5d8ef}
 .slotCard b,.slotCard .plus,.slotCard small:first-child{color:var(--t)}
-</style>
+.dev,.dev label{display:grid;gap:10px;text-align:left}.dev input{box-sizing:border-box;min-width:0;width:100%;border:1px solid #72ceff;border-radius:10px;background:#081936;color:white;padding:12px;font-size:20px}.dev [role=alert]{color:#ffb583}.dev #nextFloor{color:#82ffe2}</style>
 <main><header><h1><i>⚡</i> X 巨塔</h1><div id="player"></div><span id="wins"></span><button id="sound" aria-label="戰鬥音效"></button><button id="settings" aria-haspopup="dialog">⚙ 設定</button></header>
 <div id="stage"><div id="hud" class="row"><div class="side"><span id="me"></span><progress id="hp0" max="100"></progress></div><i>VS</i><div class="side"><span id="cpu"></span><progress id="hp1" max="100"></progress></div></div><canvas id="arena" width="1440" height="720"></canvas><div id="call" aria-live="polite"></div></div>
 <section id="panel"></section><nav id="tools"><button data-page="home" onclick="home()">基地</button><button data-page="train" onclick="train()">訓練</button><button data-page="shop" onclick="shop()">商店</button><button data-page="tower" onclick="ascent()">巨塔</button></nav><div id="foot"></div></main><dialog id="box"></dialog>
@@ -1182,8 +1182,11 @@ function beginFinale(t){
  if(won)player.wins++
  if(won&&finale.floor>s.cleared){
   s.cleared=finale.floor
-  finale.reward=s.cleared===100?1000:s.cleared%10===0?250:50
-  s.gold+=finale.reward
+  if(s.cleared>(s.rewardFloor||0)){
+   finale.reward=s.cleared===100?1000:s.cleared%10===0?250:50
+   s.gold+=finale.reward
+   s.rewardFloor=s.cleared
+  }
  }
  const headerBeforeResult=$("wins").textContent
  save()
@@ -1391,6 +1394,7 @@ function readGame(text){
  check(/^[0-9]$/.test(k)&&obj(v)&&int(v.floor,100)&&guardIndex(v.floor)===+k&&typeof v.win==='boolean'&&int(v.losses)&&int(v.rpm,12000)&&int(v.id,models.length-1)&&Array.isArray(v.score)&&v.score.length===2&&v.score.every(x=>int(x,6)))
  next.duels[k]={floor:v.floor,win:v.win,score:v.score,rpm:v.rpm,id:v.id,losses:v.losses}
  }
+ if(int(d.rewardFloor,100))next.rewardFloor=d.rewardFloor
  if(typeof d.nickname==='string')next.nickname=d.nickname.slice(0,8)
  return next
 }
@@ -1409,8 +1413,62 @@ async function restore(file){
  $('box').close();home();popup('還原完成','<p>歡迎回來，'+cast[s.player]+'！</p>')
  }
 }
+function developerOptions(){
+ const target=key, current=s
+ const valid=form=>target===key&&current===s&&$('box').open&&form.isConnected
+ popup('開發者選項',`<form class="dev" id="pinForm" autocomplete="off">
+ <label>請輸入 6 位數密碼<input id="pinCode" type="password" inputmode="numeric" pattern="[0-9]{6}" required autocomplete="off"></label>
+ <small id="pinError" role="alert"></small><button class="primary">進入</button></form>`)
+ const form=$('pinForm'),input=$('pinCode')
+ input.focus()
+ form.onsubmit=async event=>{
+  event.preventDefault()
+  if(!valid(form))return
+  const button=form.querySelector('button')
+  button.disabled=true
+  const bytes=new TextEncoder().encode(input.value)
+  input.value=''
+  try{
+   const material=await crypto.subtle.importKey('raw',bytes,'PBKDF2',false,['deriveBits'])
+   const result=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode('ce4bec12f18eae5056728b09b50a3965'),iterations:600000,hash:'SHA-256'},material,256)
+   if(!valid(form))return
+   if(btoa(String.fromCharCode(...new Uint8Array(result)))!=='bQ9jlHRhJ7ctWGEudUuOdy//f1k9aIN+sMPeThE+GKs='){
+    $('pinError').textContent='密碼錯誤，請重新輸入。'
+    input.focus();return
+   }
+  }catch{
+   if(valid(form))$('pinError').textContent='無法驗證，請使用 HTTPS 網址開啟遊戲。'
+   return
+  }finally{button.disabled=false}
+  popup('玩家 '+slot+' · 開發者選項',`<form class="dev" id="editProgress">
+  <label>持有金幣<input id="editGold" inputmode="numeric" pattern="[0-9]+" required value="${s.gold}"></label>
+  <label>已通關層數（0～100）<input id="editFloor" inputmode="numeric" pattern="[0-9]+" required value="${s.cleared}"></label>
+  <small id="nextFloor"></small><small>只修改此玩家。跳關不補發金幣，已擁有的陀螺會保留。</small>
+  <small role="alert" id="editError"></small><button class="primary">儲存變更</button></form>`)
+  const edit=$('editProgress'),floorInput=$('editFloor')
+  floorInput.oninput=()=>{
+   const f=Number(floorInput.value)
+   $('nextFloor').textContent=!floorInput.value||!floorInput.validity.valid||f>100?'':f===100?'🏆 已登頂':'下一關為第 '+(f+1)+' 層'
+  }
+  floorInput.oninput()
+  edit.onsubmit=e=>{
+   e.preventDefault()
+   if(!valid(edit))return
+   const gold=Number($('editGold').value),cleared=Number(floorInput.value)
+   if(!Number.isSafeInteger(gold)||gold<0||!Number.isInteger(cleared)||cleared<0||cleared>100){
+    $('editError').textContent='請輸入有效的整數，層數須為 0～100。';return
+   }
+   const next={...s,gold,cleared,rewardFloor:Math.max(s.rewardFloor||0,s.cleared,cleared)}
+   try{localStorage.setItem(key,JSON.stringify(next))}catch{
+    $('editError').textContent='儲存失敗，原進度已保留。';return
+   }
+   s=next;bookFilter=-1
+   $('box').close();home()
+  }
+ }
+}
 function settings(){
- popup('玩家 '+slot+' · 遊戲設定',btn('切換玩家','profiles()',true)+btn('修改暱稱','renamePlayer()')+'<div class="prefs">'+btn('戰鬥音效　'+(s.sound?'開啟':'關閉'),'toggleAudio()')+btn('玩法說明','guide()')+btn('成就與徽章','mapView()')+btn('個人統計','personal()')+btn('下載備份','backup()')+btn('還原備份','pickBackup()')+'</div><input id="fileIn" type="file" accept=".json,application/json" hidden onchange="restore(this.files[0])"><button id="reset" class="danger">重設玩家 '+slot+' 的進度</button>')
+ popup('玩家 '+slot+' · 遊戲設定',btn('切換玩家','profiles()',true)+btn('修改暱稱','renamePlayer()')+'<div class="prefs">'+btn('戰鬥音效　'+(s.sound?'開啟':'關閉'),'toggleAudio()')+btn('玩法說明','guide()')+btn('成就與徽章','mapView()')+btn('個人統計','personal()')+btn('下載備份','backup()')+btn('還原備份','pickBackup()')+btn('開發者選項','developerOptions()')+'</div><input id="fileIn" type="file" accept=".json,application/json" hidden onchange="restore(this.files[0])"><button id="reset" class="danger">重設玩家 '+slot+' 的進度</button>')
  $('close').focus()
  $('reset').onclick=()=>{
   popup('確定重設玩家 '+slot+'？','<p>其他玩家的紀錄會保留。只清除此玩家的選手、金幣、陀螺、經驗、訓練履歷、乘法熟練度和爬塔進度，從第 1 層重新開始。</p><p>清除後無法復原。</p><button class="danger" id="confirmReset">確認清除進度</button>')
