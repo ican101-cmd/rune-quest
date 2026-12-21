@@ -504,7 +504,7 @@ function loadArt(){
  if(atlas.src)return
  atlas.onerror=sheet.onerror=()=>{$('artProgress').hidden=true;$('foot').textContent='圖片載入失敗，請重新整理'}
  artStatus()
- atlas.src='p7.webp';sheet.src='p9.webp'
+ atlas.src='p7-v1.png';sheet.src='p9-v1.png'
  document.styleSheets[0].insertRule('body .thumb.extra{background-size:500% 1800%;background-image:url('+sheet.src+')}')
 document.styleSheets[0].insertRule('body .thumb{background-image:url('+atlas.src+')}')} 
 const uvCenters=[[205,189],[604,189],[989,189],[1377,189],[1778,190],[205,578],[598,578],[986,578],[1374,578],[1777,578]]
