@@ -1,4 +1,5 @@
 ;(()=>{
+const cloud=location.hostname==='ican101-cmd.github.io'?'https://zoqygcineggnqqdaqoqa.supabase.co/functions/v1/tower-duel':''
 const css=document.createElement('style')
 css.textContent=`
 #vsEntry{width:100%;background:linear-gradient(105deg,#143e7d,#472987);border-color:#63eaff;color:white;margin-top:8px}
@@ -69,8 +70,8 @@ function clear(){
  invite=''
 }
 function menu(){
- if(location.hostname.endsWith('.github.io')){
-  screen('<h2>⚔ 好友對戰</h2><b>同一個 Wi-Fi 就能玩</b><p>請用電腦下載並解壓縮對戰版，安裝 Node.js，再依說明啟動遊戲。兩台裝置開啟電腦顯示的區網網址，就能建立或加入房間。</p><a style="color:#ffe270" href="tower-pvp.zip" download>下載雙人對戰版 ↓</a><a style="color:#77ffff" href="https://github.com/ican101-cmd/rune-quest/blob/main/x-tower/README.md">啟動與存檔轉移說明</a><small>GitHub Pages 無法直接開房。原有進度可在設定下載備份。</small>')
+ if(location.hostname.endsWith('.github.io')&&!cloud){
+  screen('<h2>⚔ 好友對戰</h2><b>區網備用版</b><p>請用電腦下載並解壓縮對戰版，安裝 Node.js，再依說明啟動遊戲。兩台裝置開啟電腦顯示的區網網址，就能建立或加入房間。</p><a style="color:#ffe270" href="tower-pvp.zip" download>下載雙人對戰版 ↓</a><a style="color:#77ffff" href="https://github.com/ican101-cmd/rune-quest/blob/main/x-tower/README.md">啟動與存檔轉移說明</a><small>GitHub Pages 無法直接開房。原有進度可在設定下載備份。</small>')
   return
  }
  auth=read(session())
@@ -84,7 +85,8 @@ function menu(){
 }
 function warn(msg){if($('net'))$('net').textContent=msg}
 async function post(body){
- const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(4500)})
+ const res=await fetch(cloud||'/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)})
+ if(!res.ok)throw Error("retry")
  return res.json()
 }
 function send(action,data={}){
@@ -99,14 +101,14 @@ function send(action,data={}){
    if(g!==gen)return
    if(!auth)menu()
    else{timer=setTimeout(()=>send('poll'),900);last=''}
-   return warn(auth?'連線中斷，正在重連…':'無法連線，請確認遊戲伺服器已啟動')
+   return warn(auth?'連線中斷，正在重連…':'無法連線，請檢查網路後重試')
   }
   if(g!==gen)return
   if(d.error||d.phase==='closed'){clear();menu();return warn(d.error||'對方已離開或連線逾時')}
   offset=d.t-(begin+Date.now())/2
   auth={code:d.code,token:d.token};localStorage.setItem(session(),JSON.stringify(auth))
   room=d;warn('');show(d)
-  timer=setTimeout(()=>send('poll'),d.phase==='quiz'?200:d.phase==='fight'?900:650)
+  timer=setTimeout(()=>send('poll'),d.phase==='quiz'?220:d.phase==='fight'?2400:900)
  }).catch(e=>{console.error(e);warn('請重新整理，返回對戰')})
 }
 function cards(d){
