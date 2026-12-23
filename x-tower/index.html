@@ -474,43 +474,69 @@ function build(id){
  return {verts,faces,parts}
 }
 // Orthographic triangle rasterizer with per-pixel depth and view-dependent highlights.
-const sheet=new Image(),cell=180,grid=document.createElement('canvas')
-grid.width=5*cell;grid.height=18*cell
-let newPixels
-function artStatus(){
+const atlas=new Image(),sheet=new Image()
+let texels,newPixels,artTask
+const artFiles=["p7-v3.png","p9-v3.png"]
+function artStatus(message){
+ const count=Number(!!texels)+Number(!!newPixels)
  const bar=$('artProgress')
- bar.value=Number(!!texels)+Number(!!newPixels)
- bar.hidden=bar.value===2
+ bar.value=count;bar.hidden=count===2
+ if($('artCount'))$('artCount').value=count
+ if($('artMessage'))$('artMessage').textContent=message+'　'+count+' / 2'
 }
-sheet.onload=()=>{
- const g=grid.getContext('2d')
- g.drawImage(sheet,0,0)
- newPixels=g.getImageData(0,0,grid.width,grid.height).data
- artStatus()
- if($('angle'))$('angle').oninput()
-}
-const atlas=new Image()
-let texels
-atlas.onload=()=>{
- const layer=document.createElement('canvas')
- layer.width=atlas.width;layer.height=atlas.height
- const ctx=layer.getContext('2d')
- ctx.drawImage(atlas,0,0)
- texels=ctx.getImageData(0,0,layer.width,layer.height).data
- artStatus()
- if($('angle'))$('angle').oninput()
+async function readAtlas(i){
+ if(i?newPixels:texels)return
+ const img=i?sheet:atlas,src=artFiles[i]
+ for(let attempt=0;attempt<3;attempt++){
+  let url=src
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),30000)
+  try{
+   if(location.protocol!=='file:'&&!src.startsWith('data:')){
+    const response=await fetch(src,{cache:attempt?'reload':'force-cache',signal:ctl.signal})
+    if(!response.ok)throw Error('HTTP '+response.status)
+    url=URL.createObjectURL(await response.blob())
+   }
+   img.src=url
+   await img.decode()
+   if(img.naturalWidth!==(i?900:1983)||img.naturalHeight!==(i?3240:793))throw Error('貼圖尺寸不符')
+   const c=document.createElement('canvas')
+   c.width=img.naturalWidth;c.height=img.naturalHeight
+   const ctx=c.getContext('2d')
+   ctx.drawImage(img,0,0)
+   const pixels=ctx.getImageData(0,0,c.width,c.height).data
+   c.width=c.height=0
+   document.styleSheets[0].insertRule('body .thumb'+(i?'.extra{background-size:500% 1800%;':'{')+'background-image:url("'+url+'")}')
+   if(i)newPixels=pixels
+   else texels=pixels
+   artStatus('載入高清陀螺')
+   return
+  }catch(err){
+   if(url.startsWith('blob:'))URL.revokeObjectURL(url)
+   if(attempt===2)return
+   artStatus('連線中斷，自動重試 '+(attempt+1))
+   await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)))
+  }finally{clearTimeout(timer)}
+ }
 }
 function loadArt(){
- if(atlas.src)return
- atlas.onerror=sheet.onerror=()=>{$('artProgress').hidden=true;$('foot').textContent='圖片載入失敗，請重新整理'}
- artStatus()
- atlas.src='p7-v3.png';sheet.src='p9-v3.png'
- document.styleSheets[0].insertRule('body .thumb.extra{background-size:500% 1800%;background-image:url('+sheet.src+')}')
-document.styleSheets[0].insertRule('body .thumb{background-image:url('+atlas.src+')}')} 
+ if(!artTask)artTask=Promise.all([readAtlas(0),readAtlas(1)]).finally(()=>{artTask=null})
+ return artTask
+}
+async function prepareArt(n){
+ popup('高清陀螺','<p id="artMessage" role="status"></p><progress id="artCount" max="2" style="width:100%"></progress><div id="artRetry"></div>')
+ const box=$('box'),msg=$('artMessage')
+ $('close').textContent='返回玩家選擇'
+ artStatus('載入高清陀螺')
+ await loadArt()
+ if(!box.open||msg!==$('artMessage')||slot)return
+ if(texels&&newPixels){box.close();openPlayer(n);return}
+ artStatus('貼圖載入失敗，請檢查網路')
+ $('artRetry').innerHTML=btn('重新載入貼圖','prepareArt('+n+')',true)
+}
 const uvCenters=[[205,189],[604,189],[989,189],[1377,189],[1778,190],[205,578],[598,578],[986,578],[1374,578],[1777,578]]
 function surface(id,size,scale,tilt,h,ca,sa,depth,pixels,lv){
  const k0=id-10,source=id<10?texels:newPixels
- const [cx,cy]=uvCenters[id]??[90+180*(k0%5),90+180*Math.floor(k0/5)],stride=(id<10?atlas.width:grid.width)*4,center=size/2
+ const [cx,cy]=uvCenters[id]??[90+180*(k0%5),90+180*Math.floor(k0/5)],stride=(id<10?atlas.width:sheet.width)*4,center=size/2
  const radius=[1.81,1.82,1.8,1.81,1.81,1.81,1.8,1.82,1.80,1.79][id]??.84
  for(let y=0,k=0;y<size;y++){
  const dy=(y-center)/scale
@@ -572,6 +598,7 @@ function tintPixels(data,tier){
  }
 }
 function topDraw(id,x,y,r,a,lv,tilt=.88,tier=id===s.id?skinTier():0,part=-1,side=0){
+ if(!(id<10?texels:newPixels))return
  const size=r<90?(lightMode?124:168):r===106?720:lightMode?292:412
  // Keep independently composited sources for each side and burst part.
  // One buffer per role, replaced on model or resolution changes.
@@ -633,15 +660,6 @@ function topDraw(id,x,y,r,a,lv,tilt=.88,tier=id===s.id?skinTier():0,part=-1,side
  C.save();C.translate(x,y);C.scale(r/100,r/100)
  C.save();C.scale(1,.35);circle(0,h*185,60,'#01051855');C.restore()
  C.drawImage(el,-111,-111,222,222)
- if(!(id<10?texels:newPixels)&&tilt>.29){
- C.translate(0,-12*h);C.scale(1,tilt);C.rotate(a)
- let accent=['#26baff','#f2493a','#fed34e','#94ecbc','#ff3822','#71beef','#00abef','#ec283d','#ffcc23','#f7c43a'][id]??tops[id][1]
- circle(0,0,30,'#10152a',lv?'#ffde74':accent,2)
- for(let j=0;j<16;j++){C.rotate(T/16);shape('M-3 -28L5 -27L1 -21Z',j%2?accent:'#cacbd5','#091126',.5)}
- let path=new Path2D(motifs[id]??tops[id][4]);C.fillStyle=accent;C.fill(path,'evenodd');C.strokeStyle='#040812';C.lineWidth=1.3;C.stroke(path)
- C.strokeStyle=lv===2?'#fff':'#ffdb78';C.lineWidth=.75;C.stroke(path)
- let gloss=C.createLinearGradient(0,-29,0,24);gloss.addColorStop(0,'#ffffff88');gloss.addColorStop(.45,'#ffffff00');gloss.addColorStop(1,'#0004');circle(0,0,29,gloss)
- }
  C.restore()
 }
 function inspect(i){
@@ -716,9 +734,10 @@ function profiles(){
 }
 function openPlayer(n){
  if(slot||![1,2,3].includes(n))return
+ if(!texels||!newPixels){unlock();prepareArt(n);return}
  try{s=loadPlayer(n)}catch{popup('無法讀取','請確認瀏覽器允許儲存資料。');return}
  if(s.peak==null)s.peak=s.cleared
- slot=n;key=slotKey(n);saved=true;unlock();loadArt()
+ slot=n;key=slotKey(n);saved=true;unlock()
  if(bus)bus.gain.value=s.sound?.48:0
  home()
 }
