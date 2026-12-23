@@ -504,7 +504,7 @@ function loadArt(){
  if(atlas.src)return
  atlas.onerror=sheet.onerror=()=>{$('artProgress').hidden=true;$('foot').textContent='圖片載入失敗，請重新整理'}
  artStatus()
- atlas.src='p7-v1.png';sheet.src='p9-v1.png'
+ atlas.src='p7-v3.png';sheet.src='p9-v3.png'
  document.styleSheets[0].insertRule('body .thumb.extra{background-size:500% 1800%;background-image:url('+sheet.src+')}')
 document.styleSheets[0].insertRule('body .thumb{background-image:url('+atlas.src+')}')} 
 const uvCenters=[[205,189],[604,189],[989,189],[1377,189],[1778,190],[205,578],[598,578],[986,578],[1374,578],[1777,578]]
@@ -529,7 +529,23 @@ function surface(id,size,scale,tilt,h,ca,sa,depth,pixels,lv){
  let rate=.83+.23*light
  const rr=dx*dx+ry*ry
  let shine=sheen+Math.max(0,1-Math.abs(dx*.7+ry*.32+21)/9)*14
- if(rr<1140){rate=1;shine=12*Math.max(0,1-Math.abs(ry+15)/12)}
+  // Clear lens, recessed gasket and bevel in model space.
+ if(rr<1225){
+  const r=Math.sqrt(rr),edge=Math.max(0,(r-24)/7)
+  if(r<31){
+   rate=1-.32*edge*edge
+   const strip=Math.max(0,1-Math.abs(ry+.38*dx+18-7*h+.008*rr)/6)
+   shine=strip*strip*55+Math.max(0,ry-16)*1.3+edge*7
+  }else{
+   const glint=Math.abs(dx*.55+ry*.83)/r
+   rate=r<32?.25:.54
+   shine=r<32?4:24+145*glint**6+Math.max(0,1-Math.abs(r-33.7))*50
+  }
+ }else if(light>.48){
+  const sweep=Math.max(0,1-Math.abs(dx*.8+ry*.6-26+10*sa)/14)
+  shine+=sweep*sweep*(light-.45)*95
+ }
+
  let result=0xff000000
  for(let ch=0;ch<3;ch++){
  const j=i+ch
@@ -596,6 +612,24 @@ function topDraw(id,x,y,r,a,lv,tilt=.88,tier=id===s.id?skinTier():0,part=-1,side
  if(part<=0&&(id<10?texels:newPixels))surface(id,size,scale,tilt,h,ca,sa,depth,pixels,lv)
  if(tier)tintPixels(img.data,tier)
  ctx.putImageData(img,0,0)
+ // Engraving stays legible only in the enlarged detail view.
+ if(size===720&&part<=0&&tilt>.43&&(id<10?texels:newPixels)){
+  ctx.save()
+  ctx.translate(size/2,size/2-11*h*scale)
+  ctx.scale(scale,scale*tilt)
+  ctx.rotate(a)
+  ctx.beginPath();ctx.arc(0,0,29.5,0,T)
+  ctx.lineWidth=3.6;ctx.strokeStyle='#06101ee6';ctx.stroke()
+  ctx.fillStyle='#e3ecff';ctx.textAlign='center';ctx.font='bold 3.1px sans-serif'
+  const label=models[id][1]+'  /  '+String(id+1).padStart(3,'0')
+  for(let j=0;j<2;j++){
+   ctx.save();ctx.rotate(j*Math.PI-(label.length-1)*.057)
+   for(const ch of label){ctx.fillText(ch,0,-28.4);ctx.rotate(.114)}
+   ctx.restore()
+  }
+  ctx.restore()
+ }
+
  C.save();C.translate(x,y);C.scale(r/100,r/100)
  C.save();C.scale(1,.35);circle(0,h*185,60,'#01051855');C.restore()
  C.drawImage(el,-111,-111,222,222)
@@ -922,7 +956,7 @@ function home(){
  view('home',`<div class="row equip">${btn('‹','swapBy(-1)',false,!many)}<div><strong>${deckName(s.id)}</strong> · Lv.${lv}<small>${a.xp} / ${m} EXP　·　${a.wins} 勝 / ${a.games} 戰</small></div><b>${rpm}<small>RPM</small></b>${btn('›','swapBy(1)',false,!many)}</div>
  <progress max="${m}" value="${a.xp}"></progress>${specs()}
  <div class="pair">${btn('⚡ 乘法訓練','train()',true)}${btn('挑戰 '+floor()+' F','meet()')}</div>
- ${saving()}<div class="baseTools">${btn('收藏 '+Object.keys(s.bag).length+'/100','quickSwap()')}${btn('戰力比較','showCompare()')}${s.cleared>=10?btn(s.skin?'原色':'限定色','s.skin=!s.skin;home()'):''}</div>${missionButton()}`,'點陀螺查看 3D'+(many?'　·　左右滑動換裝':''))
+ ${btn("✦ 4X 幻獸　"+(a.awake||0)+" 次"+(s.restSpirit?" · 冷卻中":""),"album()")}${saving()}<div class="baseTools">${btn('收藏 '+Object.keys(s.bag).length+'/100','quickSwap()')}${btn('戰力比較','showCompare()')}${s.cleared>=10?btn(s.skin?'原色':'限定色','s.skin=!s.skin;home()'):''}</div>${missionButton()}`,'點陀螺查看 3D'+(many?'　·　左右滑動換裝':''))
 }
 $('arena').onclick=()=>{if(phase==='home'&&!swiped)info(s.id??2)}
 $('arena').onkeydown=e=>{if(phase==='home'&&['Enter',' '].includes(e.key)){e.preventDefault();info(s.id??2)}}
@@ -1028,7 +1062,7 @@ function charge(){
  const grade=gradeLaunch(correct,total,slowest)
  if(grade===0)s.sss=(s.sss||0)+1
  base=[Math.round(growth()[1]*launchRates[grade]/100),opponentRPM()]
- score=[0,0];behind=false
+ launchGrade=grade;score=[0,0];behind=false
  view('launch',introduction(floor(),launchComment(grade))+'<h2>'+['SSS 完美','S 超強','A 優秀','B 普通','C 不穩'][grade]+'發射　'+launchRates[grade]+'%</h2><p>答對 '+correct+' / 3　·　平均 '+(Math.ceil(total/3)/1000).toFixed(3)+' 秒<br>最慢一題 '+(slowest/1000).toFixed(3)+' 秒<br>我方 '+base[0]+' RPM　對手 '+base[1]+' RPM</p>'+note+btn('發射！','battle()',true)+btn('返回高塔','tower()'),'高塔　'+floor()+' F',false)
 }
 function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(R()*(i+1));[a[j],a[i]]=[a[i],a[j]]}return a}
@@ -1060,14 +1094,14 @@ function answer(btn){
  setTimeout(answers.length===deck.length?charge:ask,ok?480:1350)
 }
 const attributes=models.map(m=>[0,1,2].map(i=>m[6].reduce((n,v)=>n+v[i],0)))
-function collide(ids,rpm,random,initial){
+function collide(ids,rpm,random,initial,powered=false){
  let first=random()<(rpm[0]/(rpm[0]+rpm[1]))?0:1,other=1-first
  const [at,,st]=attributes[ids[first]],[,def,sta]=attributes[ids[other]]
  let boost=at>=100&&random()<.36,ratio=rpm[first]/rpm[other]
- const avoid=random()<.06+models[ids[other]][7]/500
+ const avoid=random()<.06+models[ids[other]][7]/500+(powered&&other===0?.1:0)
  let cost=[0,0]
  cost[first]=Math.ceil(rpm[first]*(.095-st*.00045))
- cost[other]=Math.ceil(rpm[other]*((.095-sta*.00045)+(avoid?0:(.22+at*.0012-def*.00095)*(boost?1.35:1)*Math.min(2,ratio))))
+ cost[other]=Math.ceil(rpm[other]*((.095-sta*.00045)+(avoid?0:(.22+at*.0012-def*.00095)*(powered&&first===0?1.25:1)*(boost?1.35:1)*Math.min(2,ratio))))
  for(let i=0;i<2;i++)cost[i]+=Math.ceil(initial[i]*.065)
  let type='',winner=first
  if(!avoid&&random()<Math.min(.44,(.045+at*.0009)*ratio*(boost?1.6:1)*80/def)){
@@ -1293,7 +1327,113 @@ function hud(){
  }
  $('score').textContent=score.join('　:　')
 }
+const spirits=[
+0,1,2,3,4,0,0,1,2,5,
+3,6,5,7,8,9,10,11,12,13,
+14,15,16,4,49,17,18,0,19,0,
+20,0,0,1,2,3,47,21,22,49,
+23,24,1,25,4,9,11,26,18,3,
+27,28,29,0,4,13,14,30,31,32,
+12,33,0,34,35,36,6,12,37,0,
+38,39,40,1,41,29,42,9,0,2,
+43,1,44,29,45,46,26,47,6,4,
+0,3,41,10,48,22,4,1,49,40]
+const spiritSheets=['spirits0.webp','spirits1.webp'].map(url=>{let img=new Image();img.src=url;return img})
+let launchGrade=4,awakening
+function chance(l,g){
+ return l<5?0:[0,3,6,10,15,20][Math.floor(l/5)]+[10,5,2,0,0][g]
+}
+function rollSpirit(state,level,grade,boss,p,e,random){
+ if(state.checked||level<5||!(boss||(p<.25&&p<e)||(p<.2&&e<.2)))return
+ state.checked=true
+ if(random()*100>=chance(level,grade))return
+ state.gold=boss&&level===25&&grade===0&&random()<.1
+ return state.gold?'究極覺醒':boss?'宿命覺醒':e<.2&&p<.2?'決勝覺醒':'逆境覺醒'
+}
+function summon(){
+ const a=awakening
+ const title=rollSpirit(a,growth()[0],launchGrade,floor()%10===0,hp[0]/base[0],hp[1]/base[1],R)
+ if(!title)return
+ a.title=title;a.start=clock;a.duration=reduced?1000:3000;a.show=true
+ const item=active()
+ item.awake=(item.awake||0)+1
+ if(a.gold)item.ultimate=(item.ultimate||0)+1
+ s.restSpirit=true;save()
+ $('call').textContent=a.gold?'「一起衝破極限，照亮整座高塔！」':deckName(s.id)+'・'+title
+ sound(130,950,.8,.14,'triangle')
+}
+function spiritPortrait(ctx,id,x,y,size,gold){
+ const n=spirits[id],im=spiritSheets[Math.floor(n/25)]
+ if(!im.naturalWidth)return
+ const w=im.naturalWidth/5,h=im.naturalHeight/5
+ ctx.save();ctx.translate(x,y);ctx.scale(size/240,size/240)
+ if(gold)ctx.filter='grayscale(1) sepia(1) saturate(5) brightness(1.3)'
+ ctx.drawImage(im,n%5*w,Math.floor(n/5)%5*h,w,h,-120,-120,240,240)
+ ctx.restore()
+}
+function album(){
+ const a=active(),l=growth()[0]
+ popup('4X ✦ '+deckName(s.id),(a.awake?'<canvas id="spiritCard" width="480" height="480" style="display:block;width:72%;margin:auto;border-radius:18px;background:black"></canvas>':'<h2>🔒 ？</h2><p>首次覺醒解鎖幻獸卡</p>')+
+ '<p>覺醒 '+(a.awake||0)+' 次　究極 '+(a.ultimate||0)+' 次</p><small>已收藏 '+Object.values(s.bag).filter(v=>v.awake).length+' / 100　·　切換裝備查看其他卡片</small><p>'+
+ (s.restSpirit?'下一場冷卻中':l<5?'練到 Lv.5 開啟覺醒':'符合條件時 '+chance(l,4)+'% ～ '+chance(l,0)+'%')+'</p><small>落後且轉速低於 25%、雙方低於 20% 或每十層王牌戰，每場只抽一次。覺醒後休息一場。</small>'+(a.ultimate?btn('切換金色卡面','showCard(!cardGold)'):''))
+ if(a.awake)showCard(false)
+}
+let cardGold=false
+function showCard(gold){
+ cardGold=gold
+ const ctx=$('spiritCard').getContext('2d')
+ ctx.clearRect(0,0,480,480);spiritPortrait(ctx,s.id,240,240,480,gold)
+}
+function spiritScene(t){
+ const a=awakening,ms=Math.max(0,t-a.start)
+ if(ms>=a.duration){
+  a.show=false;clock=t;a.until=t+2000
+  $('call').textContent='攻擊 +25%　閃躲 +10%　✦ 2 秒'
+  return false
+ }
+ const cap=x=>Math.max(0,Math.min(1,x)),u=reduced?1.65:ms/1000
+ const rise=cap((u-.72)/.88),strike=cap((u-1.95)/.45)**3,fade=cap((3-u)/.6)
+ const col=a.gold?'#ffcf42':'#71efff',x=178+strike*306,y=255-strike*61
+ if(!a.roar&&u>=.8){
+  a.roar=true;sound(940,110,.95,.32,'air');sound(162+spirits[s.id]*3,45,.85,.1,'sawtooth')
+  if(a.gold)[660,880,1320].forEach((v,i)=>sound(v,v,.7,.09,'sine',i*.14))
+ }
+ if(!a.hit&&u>=2.4){a.hit=true;sound(160,32,.5,.32);sound(3200,120,.55,.3,'air')}
+ C.save()
+ if(a.hit&&!reduced)C.translate(6*fade*Math.sin(ms*.08),4*fade*Math.cos(ms*.05))
+ stadium();C.fillStyle='rgba(0,5,24,'+.79*cap(u/.4)*fade+')';C.fillRect(0,0,720,360)
+ topDraw(enemy,572,182,58,-u*5,0,.84,0,-1,1)
+ topDraw(s.id,x,y,62,u*4,rank(),.84,matchSkin,-1,0)
+ C.globalCompositeOperation='screen'
+ let glow=C.createRadialGradient(x,y,0,x,y,130)
+ glow.addColorStop(0,'white');glow.addColorStop(.28,col);glow.addColorStop(1,'#000')
+ C.globalAlpha=cap((u-.35)*3)*fade;C.fillStyle=glow;C.fillRect(x-130,y-130,260,260)
+ C.strokeStyle=col
+ for(let j=0;j<3;j++){
+  let r=30+((u*112+j*40)%120)
+  C.lineWidth=2;C.beginPath();C.ellipse(x,y,r,r*.32,0,0,T);C.stroke()
+ }
+ if(rise){
+  C.globalAlpha=.95*fade
+  spiritPortrait(C,s.id,x+68*rise,y-103*rise+44*strike,295*rise,a.gold)
+  for(let i=0;i<42;i++){
+   const q=(i*.618+u*.54)%1,b=i*2.4
+   C.fillStyle=i%3?col:'#fff';C.fillRect(x+Math.cos(b)*q*220,y-240*q,2,3+q*7)
+  }
+  if(a.hit){
+   C.lineWidth=6*fade;C.beginPath();C.arc(535,180,350*(1-fade),0,T);C.stroke()
+   C.globalAlpha=fade**6*.72;C.fillStyle=col;C.fillRect(0,0,720,360)
+  }
+ }
+ C.globalCompositeOperation='source-over';C.globalAlpha=cap(u*3)*fade
+ C.font='italic 900 43px system-ui';C.fillStyle=col;C.strokeStyle='#040c25';C.lineWidth=8
+ C.strokeText(a.title,421,86);C.fillText(a.title,421,86)
+ C.font='bold 25px system-ui';C.fillStyle='white';C.fillText(deckName(s.id),420,124,285)
+ C.restore();return true
+}
+
 function battle(){
+ if(!score[0]&&!score[1])awakening={checked:!!s.restSpirit,until:0}
  matchSkin=skinTier()
  unlock()
  finale=null
@@ -1302,7 +1442,10 @@ function battle(){
  spinUp();hud();next()
 }
 function next(){
- impact=false;action=collide([s.id,enemy],hp,R,base);who=action.first;miss=action.avoid;hit=action.cost[1-who]
+ impact=false;summon();planImpact(awakening.show||clock+(round===0?1050:750)*.62<awakening.until)
+}
+function planImpact(powered){
+ action=collide([s.id,enemy],hp,R,base,powered);action.powered=powered;who=action.first;miss=action.avoid;hit=action.cost[1-who]
 }
 function clash(t){
  impact=true
@@ -1319,7 +1462,7 @@ function clash(t){
 function result(){
  if(Math.max(...score)<4){battle();return}
  const f=finale.floor
- view('result',(finale.daily?'<b>今日任務 🪙 +'+finale.daily+'</b>':'')+aftermath(f)+'<h2>'+(won?f===100?'世界冠軍！':'晉級成功！':'再接再厲！')+'</h2>'+(finale.reward?'<strong style="color:#ffdd68">🪙 首次通關 +'+finale.reward.toLocaleString('en-US')+'</strong>':'')+'<p>'+score.join(' 比 ')+'　·　'+(won?f===100?'完成 100 層':f%10===0?'獲得徽章與限定色 · 前往 '+floor()+' F':'前往 '+floor()+' F':'保留本層，回訓練場提升轉速')+'</p>'+(finale.newItem?btn('🔓 '+battleName(enemy)+'　🪙 '+price[enemy]+' · 查看商品','fullShop();product('+enemy+')'):'')+btn(won?f===100?'回到高塔':'挑戰下一層':'再次挑戰',won?f===100?'ascent()':f%10===0?'advanceTower()':'meet()':'meet()',true)+btn('回基地','home()')+btn('回訓練場','train()'),f+' F　◆　'+battleName(won?s.id:enemy)+' 勝出')
+ view('result',(awakening.title?'<strong style=color:#ffe480>✦ '+awakening.title+(active().awake===1?' · 首次解鎖幻獸卡！':' · 第 '+active().awake+' 次')+'</strong>':'')+(finale.daily?'<b>今日任務 🪙 +'+finale.daily+'</b>':'')+aftermath(f)+'<h2>'+(won?f===100?'世界冠軍！':'晉級成功！':'再接再厲！')+'</h2>'+(finale.reward?'<strong style="color:#ffdd68">🪙 首次通關 +'+finale.reward.toLocaleString('en-US')+'</strong>':'')+'<p>'+score.join(' 比 ')+'　·　'+(won?f===100?'完成 100 層':f%10===0?'獲得徽章與限定色 · 前往 '+floor()+' F':'前往 '+floor()+' F':'保留本層，回訓練場提升轉速')+'</p>'+(finale.newItem?btn('🔓 '+battleName(enemy)+'　🪙 '+price[enemy]+' · 查看商品','fullShop();product('+enemy+')'):'')+btn(won?f===100?'回到高塔':'挑戰下一層':'再次挑戰',won?f===100?'ascent()':f%10===0?'advanceTower()':'meet()':'meet()',true)+btn('回基地','home()')+btn('回訓練場','train()'),f+' F　◆　'+battleName(won?s.id:enemy)+' 勝出')
 }
 let finale
 function beginFinale(t){
@@ -1329,6 +1472,7 @@ function beginFinale(t){
  const k=guardIndex(finale.floor),prev=s.duels[k]
  s.duels[k]={floor:finale.floor,win:won,score:score.slice(),rpm:growth()[1],id:s.id,losses:won?0:1+(prev?.floor===finale.floor?prev.losses:0)}
  const player=active()
+ s.restSpirit=!!awakening.title
  player.games++
  if(won){s.peak=Math.max(s.peak||0,finale.floor);player.wins++;finale.daily=task(3)}
  if(won&&finale.floor>s.cleared){
@@ -1457,13 +1601,14 @@ function cinematic(t){
 }
 
 function fight(t){
+ if(awakening.show&&spiritScene(t))return
  let elapsed=Math.max(0,t-clock),duration=round===0?1050:750
  let u=elapsed/duration
- if(u>=.62&&!impact)clash(t)
+ if(u>=.62&&!impact){if(action.powered&&t>=awakening.until)planImpact(false);clash(t)}
  if(finale&&!reduced){cinematic(t);return}
  const finish=ended,slow=finish?Math.min(1,(u-.62)/.95):0
  if(finish&&slow>=1){result();return}
- if(!finish&&u>=1){turnAngle+=T*.68;round++;clock=t;u=0;next()}
+ if(!finish&&u>=1){turnAngle+=T*.68;round++;clock=t;u=0;next();if(awakening.show){spiritScene(t);return}}
  let f=Math.min(1,u/.62),bounce=finish?slow:Math.min(1,Math.max(0,(u-.62)/.38))
  let orbit=turnAngle+T*(.49*f+.19*bounce)
  let d=u<.62?202-148*Math.pow(f,3):54+148*Math.sin(bounce*1.57)
@@ -1547,7 +1692,7 @@ function readGame(text){
  check(String(+k)===k&&int(+k,models.length-1)&&obj(a)&&int(a.xp,5000)&&int(a.games)&&int(a.wins,a.games))
  const l=a.log
  check(obj(l)&&int(l.rounds)&&int(l.questions)&&int(l.correct,l.questions))
- next.bag[k]={xp:a.xp,games:a.games,wins:a.wins,log:{rounds:l.rounds,questions:l.questions,correct:l.correct,legacy:!!l.legacy}}
+ next.bag[k]={awake:int(a.awake)?a.awake:0,ultimate:int(a.ultimate,a.awake||0)?a.ultimate:0,xp:a.xp,games:a.games,wins:a.wins,log:{rounds:l.rounds,questions:l.questions,correct:l.correct,legacy:!!l.legacy}}
  }
  check(Object.keys(next.bag).length?int(d.id,models.length-1)&&next.bag[d.id]:d.id===null)
  for(let [k,v] of Object.entries(d.history)){
@@ -1558,6 +1703,7 @@ function readGame(text){
  check(/^[0-9]$/.test(k)&&obj(v)&&int(v.floor,100)&&guardIndex(v.floor)===+k&&typeof v.win==='boolean'&&int(v.losses)&&int(v.rpm,12000)&&int(v.id,models.length-1)&&Array.isArray(v.score)&&v.score.length===2&&v.score.every(x=>int(x,6)))
  next.duels[k]={floor:v.floor,win:v.win,score:v.score,rpm:v.rpm,id:v.id,losses:v.losses}
  }
+ next.restSpirit=d.restSpirit===true
  if(int(d.rewardFloor,100))next.rewardFloor=d.rewardFloor
  for(const k of ['chain','best','sss'])if(int(d[k]))next[k]=d[k]
  if(int(d.goal,99))next.goal=d.goal
