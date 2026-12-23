@@ -263,7 +263,7 @@ html.simple #energy .thumb{animation:none!important}
 .duelTops b{font-size:clamp(13px,3.5vw,17px);display:block}
 .duelTops small{color:#ffdf80}
 </style>
-<main><header><h1>戰鬥陀螺9X9高塔</h1><div id="player"></div><span id="wins"></span><button id="sound" aria-label="遊戲總音量"></button><button id="settings" aria-haspopup="dialog">⚙ 設定</button></header><progress hidden style="width:100%;height:4px" id="artProgress" max="2" value="0" aria-label="載入陀螺圖片"></progress>
+<main><header><h1>戰鬥陀螺9X9高塔</h1><div id="player"></div><span id="wins"></span><button id="sound" aria-label="遊戲總音量"></button><button id="settings" aria-haspopup="dialog">⚙ 設定</button></header><progress hidden style="width:100%;height:4px" id="artProgress" aria-label="載入陀螺圖片"></progress><button id="retryTexture" hidden onclick="retryTextures()">貼圖未載入 · 重新連線</button>
 <div id="stage"><div id="pilot"></div><div id="hud" class="row"><div class="side"><span id="me"></span><progress id="hp0" max="100"></progress></div><i>VS</i><div class="side"><span id="cpu"></span><progress id="hp1" max="100"></progress></div></div><canvas id="arena" width="1440" height="720"></canvas><div id="call" aria-live="polite"></div></div>
 <section id="panel"></section><nav id="tools"><button data-page="home" onclick="home()">基地</button><button data-page="train" onclick="train()">訓練</button><button data-page="shop" onclick="shop()">商店</button><button data-page="tower" onclick="ascent()">高塔</button></nav><div id="foot"></div></main><dialog id="box"></dialog>
 <script>
@@ -481,69 +481,73 @@ function build(id){
  return {verts,faces,parts}
 }
 // Orthographic triangle rasterizer with per-pixel depth and view-dependent highlights.
-const atlas=new Image(),sheet=new Image()
-let texels,newPixels,artTask
-const artFiles=["p7-v3.png","p9-v3.png"]
-function artStatus(message){
- const count=Number(!!texels)+Number(!!newPixels)
- const bar=$('artProgress')
- bar.value=count;bar.hidden=count===2
- if($('artCount'))$('artCount').value=count
- if($('artMessage'))$('artMessage').textContent=message+'　'+count+' / 2'
+const artFiles=["top0.webp","top1.webp","top2.webp","top3.webp","top4.webp","top5.webp","top6.webp","top7.webp","top8.webp","top9.webp","top10.webp","top11.webp","top12.webp","top13.webp","top14.webp","top15.webp","top16.webp","top17.webp","top18.webp","top19.webp","top20.webp","top21.webp","top22.webp","top23.webp","top24.webp","top25.webp","top26.webp","top27.webp","top28.webp","top29.webp","top30.webp","top31.webp","top32.webp","top33.webp","top34.webp","top35.webp","top36.webp","top37.webp","top38.webp","top39.webp","top40.webp","top41.webp","top42.webp","top43.webp","top44.webp","top45.webp","top46.webp","top47.webp","top48.webp","top49.webp","top50.webp","top51.webp","top52.webp","top53.webp","top54.webp","top55.webp","top56.webp","top57.webp","top58.webp","top59.webp","top60.webp","top61.webp","top62.webp","top63.webp","top64.webp","top65.webp","top66.webp","top67.webp","top68.webp","top69.webp","top70.webp","top71.webp","top72.webp","top73.webp","top74.webp","top75.webp","top76.webp","top77.webp","top78.webp","top79.webp","top80.webp","top81.webp","top82.webp","top83.webp","top84.webp","top85.webp","top86.webp","top87.webp","top88.webp","top89.webp","top90.webp","top91.webp","top92.webp","top93.webp","top94.webp","top95.webp","top96.webp","top97.webp","top98.webp","top99.webp"]
+const textures=[], pendingArt=new Map(), failedArt=new Set()
+function updateArt(){
+ $('artProgress').hidden=!pendingArt.size
+ const retry=$('retryTexture')
+ retry.hidden=!failedArt.size
+ if($('angle')&&$('box').open)$('angle').oninput?.()
 }
-async function readAtlas(i){
- if(i?newPixels:texels)return
- const img=i?sheet:atlas,src=artFiles[i]
- for(let attempt=0;attempt<3;attempt++){
-  let url=src
-  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),30000)
-  try{
-   if(location.protocol!=='file:'&&!src.startsWith('data:')){
-    const response=await fetch(src,{cache:attempt?'reload':'force-cache',signal:ctl.signal})
-    if(!response.ok)throw Error('HTTP '+response.status)
-    url=URL.createObjectURL(await response.blob())
-   }
-   img.src=url
-   await img.decode()
-   if(img.naturalWidth!==(i?900:1983)||img.naturalHeight!==(i?3240:793))throw Error('貼圖尺寸不符')
-   const c=document.createElement('canvas')
-   c.width=img.naturalWidth;c.height=img.naturalHeight
-   const ctx=c.getContext('2d')
-   ctx.drawImage(img,0,0)
-   const pixels=ctx.getImageData(0,0,c.width,c.height).data
-   c.width=c.height=0
-   document.styleSheets[0].insertRule('body .thumb'+(i?'.extra{background-size:500% 1800%;':'{')+'background-image:url("'+url+'")}')
-   if(i)newPixels=pixels
-   else texels=pixels
-   artStatus('載入高清陀螺')
-   return
-  }catch(err){
-   if(url.startsWith('blob:'))URL.revokeObjectURL(url)
-   if(attempt===2)return
-   artStatus('連線中斷，自動重試 '+(attempt+1))
-   await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)))
-  }finally{clearTimeout(timer)}
- }
+function retryTextures(){
+ for(const i of [...failedArt])loadTop(i,true)
 }
-function loadArt(){
- if(!artTask)artTask=Promise.all([readAtlas(0),readAtlas(1)]).finally(()=>{artTask=null})
- return artTask
+window.addEventListener('online',retryTextures)
+function loadTop(id,retry=false){
+ if(textures[id])return Promise.resolve(true)
+ if(pendingArt.has(id))return pendingArt.get(id)
+ if(!retry&&failedArt.has(id))return Promise.resolve(false)
+ failedArt.delete(id)
+ const task=Promise.resolve().then(async()=>{
+  for(let attempt=0;attempt<3;attempt++){
+   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000)
+   let url=artFiles[id]
+   try{
+    if(location.protocol!=='file:'&&!url.startsWith('data:')){
+     const response=await fetch(url,{cache:attempt||retry?'reload':'force-cache',signal:ctl.signal})
+     if(!response.ok)throw Error('HTTP '+response.status)
+     url=URL.createObjectURL(await response.blob())
+    }
+    const img=new Image()
+    img.src=url
+    await img.decode()
+    const w=img.naturalWidth,h=img.naturalHeight
+    if(w!==(id<10?(id%5%2?396:397):180)||h!==(id<10?(id<5?397:396):180))throw Error('尺寸錯誤')
+    const c=document.createElement('canvas')
+    c.width=w;c.height=h
+    const ctx=c.getContext('2d')
+    ctx.drawImage(img,0,0)
+    const pixels=ctx.getImageData(0,0,w,h).data
+    c.width=c.height=0
+    document.styleSheets[0].insertRule('body .thumb.top'+id+'{background: center/contain no-repeat url("'+url+'")}')
+    textures[id]={pixels,w,h}
+    return true
+   }catch(err){
+    if(url.startsWith('blob:'))URL.revokeObjectURL(url)
+    if(attempt<2)await new Promise(resolve=>setTimeout(resolve,450*(attempt+1)))
+   }finally{clearTimeout(timer)}
+  }
+  failedArt.add(id)
+  return false
+ }).finally(()=>{pendingArt.delete(id);updateArt()})
+ pendingArt.set(id,task)
+ $('artProgress').hidden=false
+ return task
 }
-async function prepareArt(n){
- popup('高清陀螺','<p id="artMessage" role="status"></p><progress id="artCount" max="2" style="width:100%"></progress><div id="artRetry"></div>')
- const box=$('box'),msg=$('artMessage')
- $('close').textContent='返回玩家選擇'
- artStatus('載入高清陀螺')
- await loadArt()
- if(!box.open||msg!==$('artMessage')||slot)return
- if(texels&&newPixels){box.close();openPlayer(n);return}
- artStatus('貼圖載入失敗，請檢查網路')
- $('artRetry').innerHTML=btn('重新載入貼圖','prepareArt('+n+')',true)
+async function waitForPair(){
+ const player=s,ids=[s.id,enemy]
+ popup('準備對戰','<p id="pairLoad">正在載入雙方高清陀螺…</p>')
+ const msg=$('pairLoad')
+ const ok=await Promise.all(ids.map(i=>loadTop(i,true)))
+ if(!msg.isConnected||!$('box').open||s!==player||phase!=='tower')return
+ if(ok.every(Boolean)){$('box').close();quiz(true)}
+ else msg.innerHTML='連線失敗，請檢查網路。'+btn('重試','waitForPair()',true)
 }
 const uvCenters=[[205,189],[604,189],[989,189],[1377,189],[1778,190],[205,578],[598,578],[986,578],[1374,578],[1777,578]]
 function surface(id,size,scale,tilt,h,ca,sa,depth,pixels,lv){
- const k0=id-10,source=id<10?texels:newPixels
- const [cx,cy]=uvCenters[id]??[90+180*(k0%5),90+180*Math.floor(k0/5)],stride=(id<10?atlas.width:sheet.width)*4,center=size/2
+ const {pixels:source,w,h:heightPx}=textures[id],stride=w*4,center=size/2
+ const cx=id<10?uvCenters[id][0]-[0,397,793,1190,1586][id%5]:90
+ const cy=id<10?uvCenters[id][1]-(id>=5?397:0):90
  const radius=[1.81,1.82,1.8,1.81,1.81,1.81,1.8,1.82,1.80,1.79][id]??.84
  for(let y=0,k=0;y<size;y++){
  const dy=(y-center)/scale
@@ -554,6 +558,7 @@ function surface(id,size,scale,tilt,h,ca,sa,depth,pixels,lv){
  if(height<-.1)continue
  const dx=(x-center)/scale,ry=dy*tilt+z*h
  const u=cx+(dx*ca+ry*sa)*radius,v=cy+(ry*ca-dx*sa)*radius
+ if(u<0||v<0||u>=w-1||v>=heightPx-1)continue
  const i=(u|0)*4+(v|0)*stride
  if(source[i+3]<190)continue
  const fx=u%1,fy=v%1,A=(1-fx)*(1-fy),B=fx*(1-fy),D=fx*fy,E=(1-fx)*fy
@@ -605,7 +610,11 @@ function tintPixels(data,tier){
  }
 }
 function topDraw(id,x,y,r,a,lv,tilt=.88,tier=id===s.id?skinTier():0,part=-1,side=0){
- if(!(id<10?texels:newPixels))return
+ if(!textures[id]){
+  if(!pendingArt.has(id)&&!failedArt.has(id))loadTop(id)
+  C.save();C.textAlign='center';C.font='bold 24px system-ui';C.fillStyle='#cdeaff'
+  C.fillText(failedArt.has(id)?'連線失敗':'載入中…',x,y);C.restore();return
+ }
  const size=r<90?(lightMode?124:168):r===106?720:lightMode?292:412
  // Keep independently composited sources for each side and burst part.
  // One buffer per role, replaced on model or resolution changes.
@@ -643,11 +652,11 @@ function topDraw(id,x,y,r,a,lv,tilt=.88,tier=id===s.id?skinTier():0,part=-1,side
  }
  }
  }
- if(part<=0&&(id<10?texels:newPixels))surface(id,size,scale,tilt,h,ca,sa,depth,pixels,lv)
+ if(part<=0&&textures[id])surface(id,size,scale,tilt,h,ca,sa,depth,pixels,lv)
  if(tier)tintPixels(img.data,tier)
  ctx.putImageData(img,0,0)
  // Engraving stays legible only in the enlarged detail view.
- if(size===720&&part<=0&&tilt>.43&&(id<10?texels:newPixels)){
+ if(size===720&&part<=0&&tilt>.43&&textures[id]){
   ctx.save()
   ctx.translate(size/2,size/2-11*h*scale)
   ctx.scale(scale,scale*tilt)
@@ -730,6 +739,7 @@ function profiles(){
   let d
   try{d=loadPlayer(n)}catch{return '<button disabled>玩家 '+n+' · 無法讀取</button>'}
   const used=d.player!==null
+  if(used&&Number.isInteger(d.id)&&artFiles[d.id])loadTop(d.id)
   return '<button class="slotCard" style="--t:'+(tones[d.player]||'#6ecbed')+'" onclick="openPlayer('+n+')">'+(used?face(d.player):'<span class="plus">＋</span>')+'<span><small>玩家 '+n+'</small><strong id="slotName'+n+'">'+(used?cast[d.player]:'建立新選手')+'</strong><small>'+(used?'通關 '+d.cleared+' 層　🪙 '+d.gold+'　陀螺 '+Object.keys(d.bag).length+' 顆':'選擇你的角色')+'</small></span><b>❯</b></button>'
  }).join('')
  view('profiles','<img class="banner" width="1672" height="941" src="p8.webp" alt="戰鬥陀螺9X9高塔"><div class="loadBar"></div><h2>選擇挑戰者</h2><div class="slotList">'+cards+'</div>','',false)
@@ -741,7 +751,7 @@ function profiles(){
 }
 function openPlayer(n){
  if(slot||![1,2,3].includes(n))return
- if(!texels||!newPixels){unlock();prepareArt(n);return}
+
  try{s=loadPlayer(n)}catch{popup('無法讀取','請確認瀏覽器允許儲存資料。');return}
  if(s.peak==null)s.peak=s.cleared
  slot=n;key=slotKey(n);saved=true;unlock()
@@ -948,8 +958,8 @@ function compareTops(){
 function thumbBattle(i){return thumb(i,true)}
 function thumb(i,show=false){
  if(!show&&!unlocked(i))return '<span class="mystery" aria-hidden="true">?</span>'
- if(i>=10)return `<span class="thumb extra" style="background-position:${i%5*25}% ${Math.floor((i-10)/5)*100/17}%"></span>`
- return '<span class="thumb" style="background-position:'+i%5*25+'% '+(i>4?100:0)+'%"></span>'
+ loadTop(i)
+ return '<span class="thumb top'+i+'"></span>'
 }
 function shelf(kind,cards){
  const store=kind==='store'
@@ -1037,6 +1047,7 @@ function setMode(i){s.mode=i;train();document.querySelector('[aria-pressed=true]
 function mult(i){return [1.8,1,1,1,1.2,1.2,1.2,1.5,1.5,1.5,2][i]}
 function quiz(isLaunch){
  if(isLaunch&&!active())return
+ if(isLaunch&&(!textures[s.id]||!textures[enemy]))return waitForPair()
  unlock();launch=isLaunch;answers=[]
  if(launch){
  // Three distinct facts, including a harder pair. Avoid trivial factors and reversed duplicates.
@@ -1271,6 +1282,7 @@ function meet(){
  if(!active()){tower();return}
  unlock()
  const f=sceneFloor=floor(),k=guardIndex(f),c=chapters[k],memory=s.duels[k],hero=replies[s.player]
+ loadTop(rivalAt(f).i)
  const retry=memory?.floor===f&&!memory.win
  const boss=f%10===0
  let text=guards[k][3]
