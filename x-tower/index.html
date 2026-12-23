@@ -1892,7 +1892,7 @@ async function restore(file){
  popup('還原存檔？','<p>'+cast[next.player]+'　·　已通過 '+next.cleared+' 層<br>'+Object.keys(next.bag).length+' 顆陀螺　·　'+next.gold+' 金幣</p><p>只會覆蓋玩家 '+slot+' 的紀錄，其他玩家不受影響。</p><button id="restoreNow" class="danger">確認覆蓋</button>')
  $('close').textContent='取消';$('close').focus()
  $('restoreNow').onclick=()=>{
- try{localStorage.setItem(key,JSON.stringify(next))}catch{popup('還原失敗','無法寫入存檔，已保留原本進度。');return}
+ try{localStorage.setItem(key,JSON.stringify(next));localStorage.removeItem(key+'-vsStats');localStorage.removeItem(key+'-vsRoom')}catch{popup('還原失敗','無法寫入存檔，已保留原本進度。');return}
  s=next;saved=true;if(bus)bus.gain.value=s.sound?.48:0
  $('box').close();home();popup('還原完成','<p>歡迎回來，'+cast[s.player]+'！</p>')
  }
@@ -1962,7 +1962,7 @@ function settings(){
   $('close').focus()
   $('confirmReset').onclick=()=>{
    const next=freshGame()
-   try{localStorage.setItem(key,JSON.stringify(next))}
+   try{localStorage.setItem(key,JSON.stringify(next));localStorage.removeItem(key+'-vsStats');localStorage.removeItem(key+'-vsRoom')}
    catch{popup('無法重設','<p>瀏覽器無法寫入存檔，已保留目前進度。</p>');return}
    s=next;saved=true
    $('box').close()
@@ -2108,4 +2108,4 @@ function cosmos(){
  for(let i=0;i<160;i++){C.fillStyle=i%4?'#d8dfff':'#ffd25c';C.fillRect(i*179%720,i*127%360,1+i%3,1+i%3)}
 }
 
-profiles();requestAnimationFrame(frame)</script></html>
+profiles();requestAnimationFrame(frame)</script><script src="qr.js"></script><script src="duel.js"></script></html>
