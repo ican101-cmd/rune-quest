@@ -493,9 +493,11 @@ if(webArt&&'serviceWorker' in navigator){
 const topCache=webArt&&window.isSecureContext&&'caches' in window
  ? caches.open('xtower-tops-v1').catch(()=>null):Promise.resolve(null)
 function topBlob(id,reload=false,background=false){
- if(downloads.has(id))return downloads.get(id)
+ return imageBlob(artFiles[id]+'?rev='+artRevision[id],reload,background)
+}
+function imageBlob(url,reload,background){
+ if(downloads.has(url))return downloads.get(url)
  const task=(async()=>{
-  const url=artFiles[id]+'?rev='+artRevision[id]
   const cache=await topCache
   if(cache&&!reload){
    try{const hit=await cache.match(url);if(hit)return await hit.blob()}catch{}
@@ -508,8 +510,8 @@ function topBlob(id,reload=false,background=false){
    if(cache)cache.put(url,new Response(blob)).catch(()=>{})
    return blob
   }finally{clearTimeout(timer)}
- })().finally(()=>downloads.delete(id))
- downloads.set(id,task)
+ })().finally(()=>downloads.delete(url))
+ downloads.set(url,task)
  return task
 }
 let artPlan=0
@@ -1096,6 +1098,7 @@ function setMode(i){s.mode=i;train();document.querySelector('[aria-pressed=true]
 function mult(i){return [1.8,1,1,1,1.2,1.2,1.2,1.5,1.5,1.5,2][i]}
 function quiz(isLaunch){
  if(isLaunch&&!active())return
+ if(isLaunch)prepareSpirit()
  if(isLaunch&&(!textures[s.id]||!textures[enemy]))return waitForPair()
  unlock();launch=isLaunch;answers=[]
  if(launch){
@@ -1332,6 +1335,7 @@ function meet(){
  unlock()
  const f=sceneFloor=floor(),k=guardIndex(f),c=chapters[k],memory=s.duels[k],hero=replies[s.player]
  loadTop(rivalAt(f).i)
+ if(s.winSpirit)loadSpirit(s.id)
  const retry=memory?.floor===f&&!memory.win
  const boss=f%10===0
  let text=guards[k][3]
@@ -1430,7 +1434,35 @@ const spirits=[
 38,39,40,1,41,29,42,9,0,2,
 43,1,44,29,45,46,26,47,6,4,
 0,3,41,10,48,22,4,1,49,40]
-const spiritSheets=['spirits0.webp','spirits1.webp'].map(url=>{let img=new Image();img.src=url;return img})
+const spiritFiles=["spirit-0.webp?rev=a9536573d5c1","spirit-1.webp?rev=b472a2aeeae9","spirit-2.webp?rev=854ba135eaaf","spirit-3.webp?rev=d13ad1e88f5e","spirit-4.webp?rev=0beb0251f1a1","spirit-5.webp?rev=b48b0469c7c5","spirit-6.webp?rev=6c84a0080c1f","spirit-7.webp?rev=a7f7948c9b02","spirit-8.webp?rev=7e92e386641e","spirit-9.webp?rev=d03544a5cb63","spirit-10.webp?rev=cc7b88e38e5d","spirit-11.webp?rev=6e6051657759","spirit-12.webp?rev=a06fb4fff53a","spirit-13.webp?rev=39e83e188201","spirit-14.webp?rev=2e261d0e7b00","spirit-15.webp?rev=5bd871722ed3","spirit-16.webp?rev=743d87c83ffb","spirit-17.webp?rev=530858ed35db","spirit-18.webp?rev=280f07ddc4c0","spirit-19.webp?rev=e7c4898630b4","spirit-20.webp?rev=1cab290a9731","spirit-21.webp?rev=856cddde772b","spirit-22.webp?rev=87cfdadaaf22","spirit-23.webp?rev=80459b48a86f","spirit-24.webp?rev=75bbdabb971a","spirit-25.webp?rev=2322c57caf3c","spirit-26.webp?rev=192549ec931e","spirit-27.webp?rev=14847ff5e179","spirit-28.webp?rev=55382525cf68","spirit-29.webp?rev=3111b35fd6cc","spirit-30.webp?rev=fd750a87561b","spirit-31.webp?rev=dcc510afab94","spirit-32.webp?rev=5992d387a98f","spirit-33.webp?rev=319525bca973","spirit-34.webp?rev=fa92f235c9b5","spirit-35.webp?rev=4a2f8b776007","spirit-36.webp?rev=8d2c0849adf7","spirit-37.webp?rev=d0bdeff017b5","spirit-38.webp?rev=9c5231b257c9","spirit-39.webp?rev=94c8086dff54","spirit-40.webp?rev=f0e119ca239e","spirit-41.webp?rev=70b5811e8946","spirit-42.webp?rev=c503415f3f9f","spirit-43.webp?rev=7c5d01d2d7ad","spirit-44.webp?rev=5025428a6252","spirit-45.webp?rev=566009669597","spirit-46.webp?rev=06b0f9f36abe","spirit-47.webp?rev=0d97b5a6d0ad","spirit-48.webp?rev=dc4f569dfd5f","spirit-49.webp?rev=021ddd4cf827"]
+const spiritImages=[],spiritPending=new Map()
+function loadSpirit(id){
+ const n=spirits[id]
+ if(spiritImages[n])return Promise.resolve(spiritImages[n])
+ if(spiritPending.has(n))return spiritPending.get(n)
+ const task=(async()=>{
+  for(let attempt=0;attempt<2;attempt++){
+   let url=spiritFiles[n]
+   try{
+    if(webArt)url=URL.createObjectURL(await imageBlob(url,attempt>0,false))
+    const img=new Image()
+    img.src=url
+    await img.decode()
+    if(img.naturalWidth<240||img.naturalHeight<240)throw Error('幻獸圖片不完整')
+    return spiritImages[n]=img
+   }catch{
+    if(!attempt)await new Promise(done=>setTimeout(done,350))
+   }finally{if(url.startsWith('blob:'))URL.revokeObjectURL(url)}
+  }
+  return null
+ })().finally(()=>spiritPending.delete(n))
+ spiritPending.set(n,task)
+ return task
+}
+function prepareSpirit(){
+ if(s.winSpirit||growth()[0]>=5)loadSpirit(s.id)
+}
+
 let launchGrade=4,awakening
 function chance(l,g){
  return l<5?0:[0,3,6,10,15,20][Math.floor(l/5)]+[10,5,2,0,0][g]
@@ -1455,12 +1487,15 @@ function summon(){
  sound(130,950,.8,.14,'triangle')
 }
 function spiritPortrait(ctx,id,x,y,size,gold){
- const n=spirits[id],im=spiritSheets[Math.floor(n/25)]
- if(!im.naturalWidth)return
- const w=im.naturalWidth/5,h=im.naturalHeight/5
+ const im=spiritImages[spirits[id]]
+ if(!im){
+  ctx.save();ctx.textAlign='center';ctx.fillStyle=gold?'#ffda63':'#a4efff'
+  ctx.font='italic 900 '+Math.round(size*.22)+'px system-ui';ctx.fillText('4X',x,y)
+  ctx.restore();return
+ }
  ctx.save();ctx.translate(x,y);ctx.scale(size/240,size/240)
  if(gold)ctx.filter='grayscale(1) sepia(1) saturate(5) brightness(1.3)'
- ctx.drawImage(im,n%5*w,Math.floor(n/5)%5*h,w,h,-120,-120,240,240)
+ ctx.drawImage(im,-120,-120,240,240)
  ctx.restore()
 }
 function album(){
@@ -1471,9 +1506,20 @@ function album(){
  if(a.awake)showCard(false)
 }
 let cardGold=false
-function showCard(gold){
+async function showCard(gold){
  cardGold=gold
- const ctx=$('spiritCard').getContext('2d')
+ const card=$('spiritCard'),id=s.id,ctx=card.getContext('2d')
+ $('cardRetry')?.remove()
+ if(!spiritImages[spirits[id]]){
+  ctx.fillStyle='white';ctx.font='bold 32px system-ui';ctx.textAlign='center';ctx.fillText('載入幻獸中…',240,240)
+  const image=await loadSpirit(id)
+  if(!card.isConnected||!$('box').open||id!==s.id||gold!==cardGold)return
+  if(!image){
+   ctx.clearRect(0,0,480,480);ctx.fillText('暫時無法載入',240,240)
+   card.insertAdjacentHTML('afterend','<button id="cardRetry" onclick="showCard(cardGold)">重新載入幻獸</button>')
+   return
+  }
+ }
  ctx.clearRect(0,0,480,480);spiritPortrait(ctx,s.id,240,240,480,gold)
 }
 function spiritScene(t,a=awakening){
@@ -1526,6 +1572,7 @@ function spiritScene(t,a=awakening){
 }
 
 function battle(){
+ if(!score[0]&&!score[1])prepareSpirit()
  victoryClip=null
  if(!score[0]&&!score[1])awakening={checked:!!s.restSpirit,until:0}
  matchSkin=skinTier()
