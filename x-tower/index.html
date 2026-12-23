@@ -1462,16 +1462,6 @@ function clash(t){
  contact();hud()
 }
 let victoryClip=null
-function result(t){
- if(s.winSpirit&&who===0){
-  victoryClip={title:'4X 勝利',start:t,duration:reduced?1000:3000,gold:!!awakening.gold}
-  $('call').textContent=deckName(s.id)+' · 回合勝利！'
-  sound(130,950,.8,.14,'triangle')
-  spiritScene(t,victoryClip)
-  return
- }
- finishRound()
-}
 function finishRound(){
  if(Math.max(...score)<4){battle();return}
  const f=finale.floor
@@ -1502,7 +1492,7 @@ function beginFinale(t){
 }
 function cinematic(t){
  const ms=Math.max(0,t-finale.time)
- if(ms>=4100){result(t);return}
+ if(ms>=4100){finishRound();return}
  const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>{x=clamp(x);return x*x*(3-2*x)}
  const pull=ease((ms-180)/2100),reveal=ease((ms-2140)/860),burst=clamp((ms-160)/1850)
  const tint=won?'#ffd257':'#ff456b',ice=won?'#62ffed':'#af80ff'
@@ -1614,17 +1604,29 @@ function cinematic(t){
 }
 
 function fight(t){
- if(victoryClip){
-  if(!spiritScene(t,victoryClip)){victoryClip=null;finishRound()}
-  return
- }
  if(awakening.show&&spiritScene(t))return
- let elapsed=Math.max(0,t-clock),duration=round===0?1050:750
- let u=elapsed/duration
- if(u>=.62&&!impact){if(action.powered&&t>=awakening.until)planImpact(false);clash(t)}
+ const duration=round===0?1050:750
+ let u=Math.max(0,t-clock)/duration
+ if(victoryClip){
+  if(spiritScene(t,victoryClip))return
+  // Resume the committed hit at contact, without rerolling or skipping slow motion.
+  victoryClip=null
+  u=.62;clock=t-u*duration
+  clash(t)
+ }else if(u>=.62&&!impact){
+  if(action.powered&&t>=awakening.until)planImpact(false)
+  if(s.winSpirit&&action.type&&action.winner===0){
+   victoryClip={title:'4X 爆發',start:t,duration:reduced?1000:2350,gold:!!awakening.gold}
+   $('call').textContent=deckName(s.id)+' · 全力一擊！'
+   sound(130,950,.8,.14,'triangle')
+   spiritScene(t,victoryClip)
+   return
+  }
+  clash(t)
+ }
  if(finale&&!reduced){cinematic(t);return}
  const finish=ended,slow=finish?Math.min(1,(u-.62)/.95):0
- if(finish&&slow>=1){result(t);return}
+ if(finish&&slow>=1){finishRound();return}
  if(!finish&&u>=1){turnAngle+=T*.68;round++;clock=t;u=0;next();if(awakening.show){spiritScene(t);return}}
  let f=Math.min(1,u/.62),bounce=finish?slow:Math.min(1,Math.max(0,(u-.62)/.38))
  let orbit=turnAngle+T*(.49*f+.19*bounce)
@@ -1777,8 +1779,8 @@ function developerOptions(){
   <label>持有金幣<input id="editGold" inputmode="numeric" pattern="[0-9]+" required value="${s.gold}"></label>
   <label>已通關層數（0～100）<input id="editFloor" inputmode="numeric" pattern="[0-9]+" required value="${s.cleared}"></label>
   <small id="nextFloor"></small>
-  <label style="display:flex;align-items:center"><input type="checkbox" id="winSpirit" style="width:23px;height:23px;accent-color:#29bd88" >每回合勝利播放 4X 幻獸</label>
-  <small>我方得分後播放，包含最後一回合。僅供觀看，不增加戰力或收藏次數。</small><small>只修改此玩家。跳關不補發金幣，已擁有的陀螺會保留。</small>
+  <label style="display:flex;align-items:center"><input type="checkbox" id="winSpirit" style="width:23px;height:23px;accent-color:#29bd88" >每回合致勝前播放 4X 幻獸</label>
+  <small>我方致勝一擊前播放，包含最後一回合。僅供觀看，不增加戰力或收藏次數。</small><small>只修改此玩家。跳關不補發金幣，已擁有的陀螺會保留。</small>
   <small role="alert" id="editError"></small><button class="primary">儲存變更</button></form>`)
   const edit=$('editProgress'),floorInput=$('editFloor')
   floorInput.oninput=()=>{
