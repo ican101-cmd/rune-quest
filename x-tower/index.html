@@ -386,7 +386,7 @@ function power(i){
 function info(i){
  if(!unlocked(i))return product(i)
  const [name,key,r,t,type,dir,vals,dash,burst,height]=models[i],p=power(i)
- popup(key+' '+name+' '+r+t,'<canvas id="detail" width="960" height="960"></canvas><small>左右拖曳旋轉，上下拖曳看側面</small><label>旋轉 <input id="angle" type="range" min="-314" max="314" value="0"></label><label>視角 <input id="tilt" type="range" min="0" max="100" value="96"></label><p>'+type+'型 · '+(dir===1?'右':'左')+'迴旋 · 高度值 '+height+'</p><table><tr><th>零件</th><th>攻擊</th><th>防禦</th><th>持久</th></tr>'+vals.map((v,k)=>'<tr><td>'+['戰刃',r||'固鎖（推估）',t||'軸心（推估）'][k]+'</td>'+v.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</table><p>軸心衝刺 '+dash+'　爆裂耐性 '+burst+'</p><b>駕馭經驗 '+(s.bag[i]?.xp??0)+' EXP</b><p>'+(s.bag[i]?logView(s.bag[i]):'')+'</p><p><a href="https://beyblade.phstudy.org/index.html" target="_blank" rel="noopener">圖鑑資料來源</a> · 依提供圖稿建模，能力值為遊戲設定</p>');$('box').prepend($('close'));$('close').textContent='×';$('close').setAttribute('aria-label','關閉');inspect(i)
+ popup(key+' '+name+' '+r+t,'<canvas id="detail" width="960" height="960"></canvas><small>左右拖曳旋轉，上下拖曳看側面</small><label>旋轉 <input id="angle" type="range" min="-314" max="314" value="0"></label><label>視角 <input id="tilt" type="range" min="0" max="100" value="96"></label>'+(i===s.id&&active()?btn('✦ 4X 幻獸收藏'+(s.restSpirit?' · 冷卻中':''),'album()'):'')+'<p>'+type+'型 · '+(dir===1?'右':'左')+'迴旋 · 高度值 '+height+'</p><table><tr><th>零件</th><th>攻擊</th><th>防禦</th><th>持久</th></tr>'+vals.map((v,k)=>'<tr><td>'+['戰刃',r||'固鎖（推估）',t||'軸心（推估）'][k]+'</td>'+v.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</table><p>軸心衝刺 '+dash+'　爆裂耐性 '+burst+'</p><b>駕馭經驗 '+(s.bag[i]?.xp??0)+' EXP</b><p>'+(s.bag[i]?logView(s.bag[i]):'')+'</p><p><a href="https://beyblade.phstudy.org/index.html" target="_blank" rel="noopener">圖鑑資料來源</a> · 依提供圖稿建模，能力值為遊戲設定</p>');$('box').prepend($('close'));$('close').textContent='×';$('close').setAttribute('aria-label','關閉');inspect(i)
 }
 function signed(n){return n>=0?'+'+n:n}
 function circle(x,y,r,fill,line,width=1){C.beginPath();C.arc(x,y,r,0,T);if(fill){C.fillStyle=fill;C.fill()}if(line){C.lineWidth=width;C.strokeStyle=line;C.stroke()}}
@@ -483,6 +483,60 @@ function build(id){
 // Orthographic triangle rasterizer with per-pixel depth and view-dependent highlights.
 const artFiles=["top0.webp","top1.webp","top2.webp","top3.webp","top4.webp","top5.webp","top6.webp","top7.webp","top8.webp","top9.webp","top10.webp","top11.webp","top12.webp","top13.webp","top14.webp","top15.webp","top16.webp","top17.webp","top18.webp","top19.webp","top20.webp","top21.webp","top22.webp","top23.webp","top24.webp","top25.webp","top26.webp","top27.webp","top28.webp","top29.webp","top30.webp","top31.webp","top32.webp","top33.webp","top34.webp","top35.webp","top36.webp","top37.webp","top38.webp","top39.webp","top40.webp","top41.webp","top42.webp","top43.webp","top44.webp","top45.webp","top46.webp","top47.webp","top48.webp","top49.webp","top50.webp","top51.webp","top52.webp","top53.webp","top54.webp","top55.webp","top56.webp","top57.webp","top58.webp","top59.webp","top60.webp","top61.webp","top62.webp","top63.webp","top64.webp","top65.webp","top66.webp","top67.webp","top68.webp","top69.webp","top70.webp","top71.webp","top72.webp","top73.webp","top74.webp","top75.webp","top76.webp","top77.webp","top78.webp","top79.webp","top80.webp","top81.webp","top82.webp","top83.webp","top84.webp","top85.webp","top86.webp","top87.webp","top88.webp","top89.webp","top90.webp","top91.webp","top92.webp","top93.webp","top94.webp","top95.webp","top96.webp","top97.webp","top98.webp","top99.webp"]
 const textures=[], pendingArt=new Map(), failedArt=new Set()
+// Only cache immutable artwork. Saves and HTML never enter this cache.
+const webArt=location.protocol.startsWith('http')&&!artFiles[0].startsWith('data:')
+const artRevision=["dcbf613ce916","58d9a2b47b00","935838614d76","6ba7f1b2e7a1","034fbe8c3c8a","65bf4344697f","e6f6e506a3b5","2cd313f8ddee","bfdd2c2efc06","cd9a8d8d6018","bd35eb6e7483","cee1254fc020","1a76bce29fab","841a6e03db2f","573206167b37","e2e3c5f6f37c","d5e0b7e51289","4032ec1425ad","68bdaf2fd69e","411cc8a20788","d6c8bd8a6764","b1236cfd60a1","8825847261c5","f00cdd21fc6f","87e37f205e73","c11290309cd5","8aaf9ddd5688","0ebc7aa010cb","6b78322e7189","1275c5f2662e","045c40e2728e","100caf515ae8","0abed13b741a","8556077aee37","a53429924c1e","fa4c7a0b565e","9f6f2b1eb2b0","70ae0e8d575b","a187ca6b5b13","5a788f730725","c9a3ede5b20e","b03df5160cbb","a9a1823a5965","f7c7f9aff080","015a9b979ef6","033026d28291","90d3e5e6355f","a46ae9eac4e8","a95e5f260f41","4bd41d06a02b","0f6804b819f3","a87be43978a8","d97ad050b224","925b3d0c9f81","f5aedf310e98","e656ad7fa957","c16b1518278f","4150170bdd35","1cade6bef83d","5c8e82dc02be","6c156c5dbdf4","2b4cebfdc59b","53ab2cf268ef","978b10fc1c05","e81c2dba690a","4e58c3cc38f1","965019946011","454469d54c65","84ed55dc74d9","6bbfcd9f5fa6","395f87f8dfc9","9506d5b1b316","269d9177af09","26ca418a1352","6efc73d25285","fd66d3456531","6a575d0d9255","fa3bc168dc46","81a37dbe943a","77551125179d","2db8bae48c13","df689e7ae335","fabfbc2c3dbd","0158950fd7fe","c15593589480","645636f34779","793408bc2714","260a6fc7ca10","9f122009307a","5b6b1caa2206","2dbbd25ba377","98a12998b85a","fe677ed9ebfe","222281cd7c60","0f1ca332abdf","26a269e1a032","c23d26bfce41","36a4570add2b","27d3603ac485","edd9be50496f"]
+const downloads=new Map()
+if(webArt&&'serviceWorker' in navigator){
+ navigator.serviceWorker.register('./art-worker.js',{scope:'./',updateViaCache:'none'}).catch(()=>{})
+}
+const topCache=webArt&&window.isSecureContext&&'caches' in window
+ ? caches.open('xtower-tops-v1').catch(()=>null):Promise.resolve(null)
+function topBlob(id,reload=false,background=false){
+ if(downloads.has(id))return downloads.get(id)
+ const task=(async()=>{
+  const url=artFiles[id]+'?rev='+artRevision[id]
+  const cache=await topCache
+  if(cache&&!reload){
+   try{const hit=await cache.match(url);if(hit)return await hit.blob()}catch{}
+  }
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),background?6000:12000)
+  try{
+   const response=await fetch(url,{cache:reload?'reload':'force-cache',signal:ctl.signal,priority:background?'low':'high'})
+   if(!response.ok||!response.headers.get('content-type')?.startsWith('image/'))throw Error('圖片下載失敗')
+   const blob=await response.blob()
+   if(cache)cache.put(url,new Response(blob)).catch(()=>{})
+   return blob
+  }finally{clearTimeout(timer)}
+ })().finally(()=>downloads.delete(id))
+ downloads.set(id,task)
+ return task
+}
+let artPlan=0
+function planArt(screen){
+ const token=++artPlan
+ if(!webArt||navigator.connection?.saveData||!slot)return
+ const ids=[]
+ if(screen==='home'){
+  const owned=order.filter(i=>s.bag[i]),at=owned.indexOf(s.id)
+  if(at>=0)ids.push(owned[(at+1)%owned.length],owned[(at+owned.length-1)%owned.length])
+  else ids.push(2)
+ }else if(screen==='ascent'){
+  for(let f=floor();f<=Math.min(100,floor()+2);f++)ids.push(rivalAt(f).i)
+ }else if(['train','earned','result','quiz'].includes(screen)){
+  ids.push(rivalAt(floor()).i)
+ }else return
+ const queue=[...new Set(ids)]
+ function step(){
+  if(token!==artPlan||!queue.length||document.hidden||navigator.onLine===false)return
+  if(pendingArt.size){setTimeout(step,250);return}
+  const id=queue.shift()
+  if(textures[id])return step()
+  topBlob(id,false,true).catch(()=>{}).finally(()=>setTimeout(step,150))
+ }
+ setTimeout(step,350)
+}
+
 function updateArt(){
  $('artProgress').hidden=!pendingArt.size
  const retry=$('retryTexture')
@@ -500,14 +554,9 @@ function loadTop(id,retry=false){
  failedArt.delete(id)
  const task=Promise.resolve().then(async()=>{
   for(let attempt=0;attempt<3;attempt++){
-   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000)
    let url=artFiles[id]
    try{
-    if(location.protocol!=='file:'&&!url.startsWith('data:')){
-     const response=await fetch(url,{cache:attempt||retry?'reload':'force-cache',signal:ctl.signal})
-     if(!response.ok)throw Error('HTTP '+response.status)
-     url=URL.createObjectURL(await response.blob())
-    }
+    if(webArt)url=URL.createObjectURL(await topBlob(id,!!(attempt||retry)))
     const img=new Image()
     img.src=url
     await img.decode()
@@ -525,7 +574,7 @@ function loadTop(id,retry=false){
    }catch(err){
     if(url.startsWith('blob:'))URL.revokeObjectURL(url)
     if(attempt<2)await new Promise(resolve=>setTimeout(resolve,450*(attempt+1)))
-   }finally{clearTimeout(timer)}
+   }
   }
   failedArt.add(id)
   return false
@@ -918,7 +967,7 @@ function view(name,html,call='',nav=true){
  if(name==='home'){
  $('arena').role='button';$('arena').tabIndex=0;$('arena').setAttribute('aria-label','查看 3D 陀螺和屬性')
  }else{for(const attr of ['role','tabindex','aria-label'])$('arena').removeAttribute(attr)}
- $('settings').hidden=!nav;phase=name;$('panel').innerHTML=html;$('call').textContent=call
+ $('settings').hidden=!nav;phase=name;planArt(name);$('panel').innerHTML=html;$('call').textContent=call
  $('pilot').innerHTML=name==='home'?face(s.player):''
  // Never display a previous match while waiting for the throttled animation loop.
  if(call){
@@ -992,7 +1041,7 @@ function home(){
  view('home',`<div class="row equip">${btn('‹','swapBy(-1)',false,!many)}<div><strong>${deckName(s.id)}</strong> · Lv.${lv}<small>${a.xp} / ${m} EXP　·　${a.wins} 勝 / ${a.games} 戰</small></div><b>${rpm}<small>RPM</small></b>${btn('›','swapBy(1)',false,!many)}</div>
  <progress max="${m}" value="${a.xp}"></progress>${specs()}
  <div class="pair">${btn('⚡ 乘法訓練','train()',true)}${btn('挑戰 '+floor()+' F','meet()')}</div>
- ${btn("✦ 4X 幻獸　"+(a.awake||0)+" 次"+(s.restSpirit?" · 冷卻中":""),"album()")}${saving()}<div class="baseTools">${btn('收藏 '+Object.keys(s.bag).length+'/100','quickSwap()')}${btn('戰力比較','showCompare()')}${s.cleared>=10?btn(s.skin?'原色':'限定色','s.skin=!s.skin;home()'):''}</div>${missionButton()}`,'點陀螺查看 3D'+(many?'　·　左右滑動換裝':''))
+ ${saving()}<div class="baseTools">${btn('收藏 '+Object.keys(s.bag).length+'/100','quickSwap()')}${btn('戰力比較','showCompare()')}${s.cleared>=10?btn(s.skin?'原色':'限定色','s.skin=!s.skin;home()'):''}</div>${missionButton()}`,'點陀螺查看 3D'+(many?'　·　左右滑動換裝':''))
 }
 $('arena').onclick=()=>{if(phase==='home'&&!swiped)info(s.id??2)}
 $('arena').onkeydown=e=>{if(phase==='home'&&['Enter',' '].includes(e.key)){e.preventDefault();info(s.id??2)}}
