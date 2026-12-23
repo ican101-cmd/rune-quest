@@ -1384,9 +1384,10 @@ function showCard(gold){
  const ctx=$('spiritCard').getContext('2d')
  ctx.clearRect(0,0,480,480);spiritPortrait(ctx,s.id,240,240,480,gold)
 }
-function spiritScene(t){
- const a=awakening,ms=Math.max(0,t-a.start)
+function spiritScene(t,a=awakening){
+ const ms=Math.max(0,t-a.start)
  if(ms>=a.duration){
+  if(a!==awakening)return false
   a.show=false;clock=t;a.until=t+2000
   $('call').textContent='攻擊 +25%　閃躲 +10%　✦ 2 秒'
   return false
@@ -1433,6 +1434,7 @@ function spiritScene(t){
 }
 
 function battle(){
+ victoryClip=null
  if(!score[0]&&!score[1])awakening={checked:!!s.restSpirit,until:0}
  matchSkin=skinTier()
  unlock()
@@ -1459,7 +1461,18 @@ function clash(t){
  }else $('call').textContent=miss?'閃躲成功！':(who?'對手':'我方')+(action.boost?'軌道加速！':'衝撞！')
  contact();hud()
 }
-function result(){
+let victoryClip=null
+function result(t){
+ if(s.winSpirit&&who===0){
+  victoryClip={title:'4X 勝利',start:t,duration:reduced?1000:3000,gold:!!awakening.gold}
+  $('call').textContent=deckName(s.id)+' · 回合勝利！'
+  sound(130,950,.8,.14,'triangle')
+  spiritScene(t,victoryClip)
+  return
+ }
+ finishRound()
+}
+function finishRound(){
  if(Math.max(...score)<4){battle();return}
  const f=finale.floor
  view('result',(awakening.title?'<strong style=color:#ffe480>✦ '+awakening.title+(active().awake===1?' · 首次解鎖幻獸卡！':' · 第 '+active().awake+' 次')+'</strong>':'')+(finale.daily?'<b>今日任務 🪙 +'+finale.daily+'</b>':'')+aftermath(f)+'<h2>'+(won?f===100?'世界冠軍！':'晉級成功！':'再接再厲！')+'</h2>'+(finale.reward?'<strong style="color:#ffdd68">🪙 首次通關 +'+finale.reward.toLocaleString('en-US')+'</strong>':'')+'<p>'+score.join(' 比 ')+'　·　'+(won?f===100?'完成 100 層':f%10===0?'獲得徽章與限定色 · 前往 '+floor()+' F':'前往 '+floor()+' F':'保留本層，回訓練場提升轉速')+'</p>'+(finale.newItem?btn('🔓 '+battleName(enemy)+'　🪙 '+price[enemy]+' · 查看商品','fullShop();product('+enemy+')'):'')+btn(won?f===100?'回到高塔':'挑戰下一層':'再次挑戰',won?f===100?'ascent()':f%10===0?'advanceTower()':'meet()':'meet()',true)+btn('回基地','home()')+btn('回訓練場','train()'),f+' F　◆　'+battleName(won?s.id:enemy)+' 勝出')
@@ -1489,7 +1502,7 @@ function beginFinale(t){
 }
 function cinematic(t){
  const ms=Math.max(0,t-finale.time)
- if(ms>=4100){result();return}
+ if(ms>=4100){result(t);return}
  const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>{x=clamp(x);return x*x*(3-2*x)}
  const pull=ease((ms-180)/2100),reveal=ease((ms-2140)/860),burst=clamp((ms-160)/1850)
  const tint=won?'#ffd257':'#ff456b',ice=won?'#62ffed':'#af80ff'
@@ -1601,13 +1614,17 @@ function cinematic(t){
 }
 
 function fight(t){
+ if(victoryClip){
+  if(!spiritScene(t,victoryClip)){victoryClip=null;finishRound()}
+  return
+ }
  if(awakening.show&&spiritScene(t))return
  let elapsed=Math.max(0,t-clock),duration=round===0?1050:750
  let u=elapsed/duration
  if(u>=.62&&!impact){if(action.powered&&t>=awakening.until)planImpact(false);clash(t)}
  if(finale&&!reduced){cinematic(t);return}
  const finish=ended,slow=finish?Math.min(1,(u-.62)/.95):0
- if(finish&&slow>=1){result();return}
+ if(finish&&slow>=1){result(t);return}
  if(!finish&&u>=1){turnAngle+=T*.68;round++;clock=t;u=0;next();if(awakening.show){spiritScene(t);return}}
  let f=Math.min(1,u/.62),bounce=finish?slow:Math.min(1,Math.max(0,(u-.62)/.38))
  let orbit=turnAngle+T*(.49*f+.19*bounce)
@@ -1703,6 +1720,7 @@ function readGame(text){
  check(/^[0-9]$/.test(k)&&obj(v)&&int(v.floor,100)&&guardIndex(v.floor)===+k&&typeof v.win==='boolean'&&int(v.losses)&&int(v.rpm,12000)&&int(v.id,models.length-1)&&Array.isArray(v.score)&&v.score.length===2&&v.score.every(x=>int(x,6)))
  next.duels[k]={floor:v.floor,win:v.win,score:v.score,rpm:v.rpm,id:v.id,losses:v.losses}
  }
+ next.winSpirit=d.winSpirit===true
  next.restSpirit=d.restSpirit===true
  if(int(d.rewardFloor,100))next.rewardFloor=d.rewardFloor
  for(const k of ['chain','best','sss'])if(int(d[k]))next[k]=d[k]
@@ -1758,7 +1776,9 @@ function developerOptions(){
   popup('玩家 '+slot+' · 開發者選項',`<form class="dev" id="editProgress">
   <label>持有金幣<input id="editGold" inputmode="numeric" pattern="[0-9]+" required value="${s.gold}"></label>
   <label>已通關層數（0～100）<input id="editFloor" inputmode="numeric" pattern="[0-9]+" required value="${s.cleared}"></label>
-  <small id="nextFloor"></small><small>只修改此玩家。跳關不補發金幣，已擁有的陀螺會保留。</small>
+  <small id="nextFloor"></small>
+  <label style="display:flex;align-items:center"><input type="checkbox" id="winSpirit" style="width:23px;height:23px;accent-color:#29bd88" >每回合勝利播放 4X 幻獸</label>
+  <small>我方得分後播放，包含最後一回合。僅供觀看，不增加戰力或收藏次數。</small><small>只修改此玩家。跳關不補發金幣，已擁有的陀螺會保留。</small>
   <small role="alert" id="editError"></small><button class="primary">儲存變更</button></form>`)
   const edit=$('editProgress'),floorInput=$('editFloor')
   floorInput.oninput=()=>{
@@ -1773,7 +1793,7 @@ function developerOptions(){
    if(!Number.isSafeInteger(gold)||gold<0||!Number.isInteger(cleared)||cleared<0||cleared>100){
     $('editError').textContent='請輸入有效的整數，層數須為 0～100。';return
    }
-   const next={...s,gold,cleared,goal:unlockFloor[s.goal]>cleared?null:s.goal,rewardFloor:Math.max(s.rewardFloor||0,s.cleared,cleared)}
+   const next={...s,gold,cleared,winSpirit:$('winSpirit').checked,goal:unlockFloor[s.goal]>cleared?null:s.goal,rewardFloor:Math.max(s.rewardFloor||0,s.cleared,cleared)}
    try{localStorage.setItem(key,JSON.stringify(next))}catch{
     $('editError').textContent='儲存失敗，原進度已保留。';return
    }
