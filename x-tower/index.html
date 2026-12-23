@@ -1086,7 +1086,7 @@ function record(){
  return '<span style="background:'+(v?v.lastWrong||v.avg>5||v.ok/v.n<.8?'#904431':'#156557':'#233961')+'">'+(v?Math.round(100*v.ok/v.n):'–')+'</span>'
  }).join('')).join('')+'</div><p>橘色為待加強，綠色為熟練，橫線代表尚未練習。<br>目前有 '+weak().length+' 題可加強。</p>')
 }
-function guide(){popup('高塔訓練手冊','<p>基地左右滑動換裝，點大圖看履歷。商店可設定存錢目標。訓練與高塔共用裝備。設定中可下載備份或還原。</p><p>訓練每題答對得 5 金幣，3 秒內另加 2，超過 3 秒至 5 秒另加 1。連對 5 題加 8（每輪一次），全對再加 15。倍率只影響金幣。答錯不扣錢。</p><p>新陀螺從 0 EXP 起步。初始轉速依解鎖樓層而定，普通款 2,000～3,500 RPM，王牌 3,500～5,000 RPM，冠軍王牌 5,500 RPM。只有裝備中的陀螺能獲得訓練經驗。答對每題得 3 EXP，5 秒內得 4 EXP，3 秒內得 5 EXP。十題全對再加 10 EXP，每輪最多 60 EXP。戰前測驗不計入履歷或經驗。累積 5,000 EXP 可達 Lv.25、12,000 RPM。</p><p>戰前 3 題每題六選一，至少有一題是 6～9 的相乘。'+launchRules+'同一場沿用這次發射。</p><p>旋轉終結 1 分，出界或爆裂 2 分，極限終結 3 分。先得 4 分晉級。每 10 層有守門人，戰敗不扣錢也不掉層。每日任務自動發獎，隔日更新。連擊徽章計算跨輪訓練連對紀錄。</p>')}
+function guide(){popup('高塔訓練手冊','<p>基地左右滑動換裝，點大圖看履歷。商店可設定存錢目標。訓練與高塔共用裝備。設定中可下載備份或還原。</p><p>訓練每題答對得 5 金幣，3 秒內另加 2，超過 3 秒至 5 秒另加 1。連對 5 題加 8（每輪一次），全對再加 15。倍率只影響金幣。答錯不扣錢。</p><p>新陀螺從 0 EXP 起步。初始轉速依解鎖樓層而定，普通款 2,000～3,500 RPM，王牌 3,500～5,000 RPM，冠軍王牌 5,500 RPM。只有裝備中的陀螺能獲得訓練經驗。答對每題得 3 EXP，5 秒內得 4 EXP，3 秒內得 5 EXP。十題全對再加 10 EXP，每輪最多 60 EXP。戰前測驗不計入訓練履歷。累積 5,000 EXP 可達 Lv.25、12,000 RPM。</p><p>戰前 3 題每題六選一，至少有一題是 6～9 的相乘。'+launchRules+'同一場沿用這次發射。</p><p>旋轉終結 1 分，出界或爆裂 2 分，極限終結 3 分。先得 4 分晉級。整場獲勝後，出戰陀螺得 5 EXP，守塔人戰改得 15 EXP。SSS、S、A 發射另加 5、3、1 EXP。戰敗一律 0 EXP。每 10 層有守門人，戰敗不扣錢也不掉層。每日任務自動發獎，隔日更新。連擊徽章計算跨輪訓練連對紀錄。</p>')}
 function train(){
  const count=weak().length
  if(s.mode===10&&!count)s.mode=0
@@ -1604,10 +1604,19 @@ let victoryClip=null
 function finishRound(){
  if(Math.max(...score)<4){battle();return}
  const f=finale.floor
- view('result',(awakening.title?'<strong style=color:#ffe480>✦ '+awakening.title+(active().awake===1?' · 首次解鎖幻獸卡！':' · 第 '+active().awake+' 次')+'</strong>':'')+(finale.daily?'<b>今日任務 🪙 +'+finale.daily+'</b>':'')+aftermath(f)+'<h2>'+(won?f===100?'世界冠軍！':'晉級成功！':'再接再厲！')+'</h2>'+(finale.reward?'<strong style="color:#ffdd68">🪙 首次通關 +'+finale.reward.toLocaleString('en-US')+'</strong>':'')+'<p>'+score.join(' 比 ')+'　·　'+(won?f===100?'完成 100 層':f%10===0?'獲得徽章與限定色 · 前往 '+floor()+' F':'前往 '+floor()+' F':'保留本層，回訓練場提升轉速')+'</p>'+(finale.newItem?btn('🔓 '+battleName(enemy)+'　🪙 '+price[enemy]+' · 查看商品','fullShop();product('+enemy+')'):'')+btn(won?f===100?'回到高塔':'挑戰下一層':'再次挑戰',won?f===100?'ascent()':f%10===0?'advanceTower()':'meet()':'meet()',true)+btn('回基地','home()')+btn('回訓練場','train()'),f+' F　◆　'+battleName(won?s.id:enemy)+' 勝出')
+ view('result',(awakening.title?'<strong style=color:#ffe480>✦ '+awakening.title+(active().awake===1?' · 首次解鎖幻獸卡！':' · 第 '+active().awake+' 次')+'</strong>':'')+(finale.daily?'<b>今日任務 🪙 +'+finale.daily+'</b>':'')+aftermath(f)+'<h2>'+(won?f===100?'世界冠軍！':'晉級成功！':'再接再厲！')+'</h2>'+(won?'<div style="color:#7fffe1;font-weight:bold">'+finale.xpText+'</div>':'')+(finale.reward?'<strong style="color:#ffdd68">🪙 首次通關 +'+finale.reward.toLocaleString('en-US')+'</strong>':'')+'<p>'+score.join(' 比 ')+'　·　'+(won?f===100?'完成 100 層':f%10===0?'獲得徽章與限定色 · 前往 '+floor()+' F':'前往 '+floor()+' F':'保留本層，回訓練場提升轉速')+'</p>'+(finale.newItem?btn('🔓 '+battleName(enemy)+'　🪙 '+price[enemy]+' · 查看商品','fullShop();product('+enemy+')'):'')+btn(won?f===100?'回到高塔':'挑戰下一層':'再次挑戰',won?f===100?'ascent()':f%10===0?'advanceTower()':'meet()':'meet()',true)+btn('回基地','home()')+btn('回訓練場','train()'),f+' F　◆　'+battleName(won?s.id:enemy)+' 勝出')
 }
 let finale
+function awardTowerXP(player,f,grade){
+ const before=player.xp,level=growth()[0]
+ const bonus=[5,3,1,0,0][grade]||0
+ player.xp=Math.min(5000,before+(f%10===0?15:5)+bonus)
+ const gain=player.xp-before,after=growth()[0]
+ if(!gain)return '已滿級 · Lv.25'
+ return '實戰 +'+gain+' EXP'+(after>level?'　升級！Lv.'+after:'')
+}
 function beginFinale(t){
+ if(finale)return
  const pre=hp.map((v,i)=>Math.min(base[i],v+action.cost[i]))
  finale={newItem:who===0&&!unlocked(enemy),time:t,angle:turnAngle+T*.49,floor:floor(),spin:pre.map((v,i)=>t*(.007+.008*v/base[i]))}
  won=who===0
@@ -1616,6 +1625,7 @@ function beginFinale(t){
  const player=active()
  s.restSpirit=!!awakening.title
  player.games++
+ if(won)finale.xpText=awardTowerXP(player,finale.floor,launchGrade)
  if(won){s.peak=Math.max(s.peak||0,finale.floor);player.wins++;finale.daily=task(3)}
  if(won&&finale.floor>s.cleared){
   s.cleared=finale.floor
