@@ -160,12 +160,12 @@ function draw(d,t){
  const {events,start,base}=d.fight
  const elapsed=t-start
  const k=Math.max(0,events.findLastIndex(x=>x.offset<=elapsed)),e=events[k]
- const delay=e.spirits.length?1300:0
+ const dual=e.spirits.length===2,delay=dual?2200:e.spirits.length?1300:0
  const u=Math.max(0,Math.min(1,(elapsed-e.offset-delay)/(e.duration-delay)))
  const impact=u>=.53
  const score=impact?e.score:events[k-1]?.score||[0,0]
  $('score').textContent='第 '+e.round+' 局　 '+score.join(' : ')
- $('move').textContent=elapsed<0?'準備發射！':elapsed-e.offset<delay?'✦ 4X 幻獸覺醒':impact&&e.type?d.players[e.winner].name+'　'+e.type+' +'+points[e.type]:e.avoid?'敏捷閃躲':e.boost?'強力衝擊':'高速交鋒'
+ $('move').textContent=elapsed<0?'準備發射！':elapsed-e.offset<delay?(dual?'✦ 雙幻獸對決 ✦':'✦ 4X 幻獸覺醒'):impact&&e.type?d.players[e.winner].name+'　'+e.type+' +'+points[e.type]:e.avoid?'敏捷閃躲':e.boost?'強力衝擊':'高速交鋒'
  if(impact&&lastSound!==start+':'+k){lastSound=start+':'+k;sound(e.type?350:180,45,.22,.12,'air')}
  const prev=C
  C=$('ring').getContext('2d')
@@ -185,7 +185,33 @@ function draw(d,t){
    for(let j=0;j<24;j++){C.rotate(T/24);C.beginPath();C.moveTo(12,0);C.lineTo(34+(u-.53)*(j%2?500:850),3);C.stroke()}
    C.restore()
   }
-  if(elapsed-e.offset<delay)for(const i of e.spirits)spiritPortrait(C,d.players[i].id,i?520:200,175,310,false)
+  if(dual&&elapsed-e.offset<delay){
+   const f=Math.max(0,(elapsed-e.offset)/delay)
+   const approach=Math.min(1,f/.62),flare=Math.sin(Math.PI*Math.max(0,(f-.62)/.38))
+   C.save()
+   C.fillStyle='#020921bb';C.fillRect(0,0,720,360)
+   for(const i of [0,1]){
+    const sign=i?1:-1,color=i?'#ff4285':'#25efff'
+    C.save();C.translate(360,180);C.scale(sign,1)
+    C.shadowColor=color;C.shadowBlur=18;C.strokeStyle=color
+    for(let j=-5;j<=5;j++){
+     C.lineWidth=j===0?15:3;C.beginPath();C.moveTo(340,j*30)
+     C.quadraticCurveTo(160,j*18+Math.sin(f*12+j)*16,190*(1-approach),j*3);C.stroke()
+    }
+    C.restore()
+    spiritPortrait(C,d.players[i].id,360+sign*(225-70*approach),175,294,false)
+   }
+   C.translate(360,180)
+   const radius=18+approach*20+flare*155
+   const glow=C.createRadialGradient(0,0,0,0,0,radius)
+   glow.addColorStop(0,'white');glow.addColorStop(.24,'#ffeba7');glow.addColorStop(1,'#bd62ff00')
+   C.fillStyle=glow;C.fillRect(-radius,-radius,radius*2,radius*2)
+   if(flare>0&&!reduced){
+    C.globalAlpha=flare;C.strokeStyle='#fffad0';C.lineWidth=4
+    for(let j=0;j<32;j++){C.rotate(T/32);C.beginPath();C.moveTo(radius*.33,0);C.lineTo(radius*(j%2?.86:1.45),5);C.stroke()}
+   }
+   C.restore()
+  }else if(elapsed-e.offset<delay)for(const i of e.spirits)spiritPortrait(C,d.players[i].id,i?520:200,175,310,false)
  }finally{C=prev}
 }
 let frameTime=0

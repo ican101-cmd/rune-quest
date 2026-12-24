@@ -23,6 +23,9 @@ function pick(r,p,d){
  const [level,rpm]=r.fair?[15,5000]:growth(d.id,Math.min(5000,d.xp))
  Object.assign(p,{id:d.id,rpm,level,ready:false})
 }
+function duelChance(grade,gap,ratio,decider){
+ return Math.min(70,[55,40,30,20,10,5][grade]+(gap>=3?15:gap===2?10:0)+(ratio<.2?5:0)+(decider?15:0))
+}
 function battle(r,t){
  let ps=r.players
  for(const p of ps){
@@ -32,23 +35,27 @@ function battle(r,t){
   Object.assign(p,{correct,avg,grade,power:Math.round(p.rpm*[1.25,1.15,1.05,.95,.85,.75][grade])})
  }
  const ids=ps.map(p=>r.fair?2:p.id),base=ps.map(p=>p.power)
- const score=[0,0],events=[],checked=[false,false]
+ const score=[0,0],events=[],awakened=[false,false],rolls=[rand(100),rand(100)]
  let offset=0,round=0
  while(Math.max(...score)<4){
   round++
   let rpm=base.slice(),powered=[false,false]
   for(;;){
    const spirits=[]
-   ps.forEach((p,i)=>{
-    const x=rpm[i]/base[i],y=rpm[1-i]/base[1-i]
-    if(!checked[i]&&((x<.25&&x<y)||(x<.2&&y<.2))){
-     checked[i]=true
-     if(rand(100)<chance(p.level,Math.min(4,p.grade))){powered[i]=true;spirits.push(i)}
-    }
-   })
+   // One percentile per player. Recheck only against the current threshold.
+   const ratios=rpm.map((v,i)=>v/base[i])
+   if(Math.max(...score)>=2||Math.min(...ratios)<.25){
+    ps.forEach((p,i)=>{
+     const threshold=duelChance(p.grade,score[1-i]-score[i],ratios[i],score[0]===3&&score[1]===3)
+     if(!awakened[i]&&rolls[i]<threshold){
+      awakened[i]=powered[i]=true
+      spirits.push(i)
+     }
+    })
+   }
    const hit=collide(ids,rpm,random,base,powered)
    const next=rpm.map((v,i)=>Math.max(0,v-hit.cost[i]))
-   const duration=(spirits.length?1300:0)+(hit.type?2300:850)
+   const duration=(spirits.length===2?2200:spirits.length?1300:0)+(hit.type?2300:850)
    if(hit.type){score[hit.winner]+=points[hit.type];next[1-hit.winner]=0}
    events.push({...hit,round,offset,duration,spirits,rpm,next,score:score.slice()})
    offset+=duration
@@ -153,4 +160,4 @@ const server=http.createServer(async(req,res)=>{
  stream.on('error',()=>{res.writeHead(404);res.end()}).pipe(res)
 })
 if(require.main===module)server.listen(port,'0.0.0.0',()=>console.log('http://localhost:'+port+'   http://'+lan+':'+port))
-module.exports={handle,server}
+module.exports={handle,server,duelChance,battle}
