@@ -55,7 +55,7 @@ function battle(r,t){
    }
    const hit=collide(ids,rpm,random,base,powered)
    const next=rpm.map((v,i)=>Math.max(0,v-hit.cost[i]))
-   const duration=(spirits.length===2?2200:spirits.length?1300:0)+(hit.type?2300:850)
+   const duration=(spirits.length===2?3400:spirits.length?3000:0)+(hit.type?2300:850)
    if(hit.type){score[hit.winner]+=points[hit.type];next[1-hit.winner]=0}
    events.push({...hit,round,offset,duration,spirits,rpm,next,score:score.slice()})
    offset+=duration

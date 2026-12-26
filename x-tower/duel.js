@@ -28,13 +28,18 @@ const oldHome=home,session=()=>key+'-vsRoom',historyKey=()=>key+'-vsStats'
 const read=k=>JSON.parse(localStorage.getItem(k)||'null')
 const stats=()=>read(historyKey())||{w:0,l:0}
 let room,auth,timer,offset=0,last='',gen=0,queue=Promise.resolve(),invite='',lastSound='',prepared=''
-home=function(){
- oldHome()
- if(phase!=='home')return
- $('panel').insertAdjacentHTML('beforeend','<button id="vsEntry">⚔　好友對戰　·　1 VS 1</button>')
- $('vsEntry').onclick=menu
+window.launchDuel=()=>{
  invite=location.hash.match(/^#join=(\d{6})$/)?.[1]||''
- if(invite||read(session()))menu()
+ menu()
+}
+let qrReady
+function loadQR(){
+ if(window.qrcode)return Promise.resolve()
+ return qrReady??=new Promise((ok,fail)=>{
+  const el=document.createElement('script')
+  el.src='qr.js';el.onload=ok;el.onerror=()=>{qrReady=null;fail()}
+  document.head.append(el)
+ })
 }
 function button(a,title,primary=false,disabled=false){
  return '<button data-do="'+a+'" '+(primary?'class="primary" ':'')+(disabled?'disabled':'')+'>'+title+'</button>'
@@ -130,8 +135,13 @@ function show(d){
    let qr=''
    if(ps.length===1){
     const url=(d.invite||location.origin+location.pathname)+'#join='+d.code
-    const q=qrcode(0,'M');q.addData(url);q.make()
-    qr=q.createSvgTag(4,16)+'<small>好友掃碼或輸入房號加入</small>'
+    qr='<div id="qrInvite"><small>好友輸入房號即可加入</small></div>'
+    loadQR().then(()=>{
+     if(!$('qrInvite')||room?.code!==d.code)return
+     const q=window.qrcode(0,'M');q.addData(url);q.make()
+     $('qrInvite').innerHTML=q.createSvgTag(4,16)+'<small>好友掃碼或輸入房號加入</small>'
+    }).catch(()=>{})
+
    }
    const ids=active()?Object.keys(s.bag):[2]
    screen(title+cards(d)+qr+'<select aria-label="出戰陀螺" id="pickTop" '+(p.ready?'disabled':'')+'>'+ids.map(id=>'<option value="'+id+'" '+(+id===p.id?'selected':'')+'>'+esc(models[id][0])+'</option>').join('')+'</select>'+
@@ -156,12 +166,14 @@ function show(d){
  }
  ps.forEach((x,i)=>{if($('em'+i))$('em'+i).textContent=x.emoji?.until>d.t?emoji[x.emoji.icon]:''})
 }
+let scene={}
 function draw(d,t){
  const {events,start,base}=d.fight
  const elapsed=t-start
  const k=Math.max(0,events.findLastIndex(x=>x.offset<=elapsed)),e=events[k]
- const dual=e.spirits.length===2,delay=dual?2200:e.spirits.length?1300:0
- const u=Math.max(0,Math.min(1,(elapsed-e.offset-delay)/(e.duration-delay)))
+ const dual=e.spirits.length===2,delay=e.duration-(e.type?2300:850),ms=elapsed-e.offset
+ const raw=Math.max(0,Math.min(1,(elapsed-e.offset-delay)/(e.duration-delay)))
+ const u=!delay||reduced?raw:raw<.36?raw*1.25:raw<.7?.45+(raw-.36)*.47:.6098+(raw-.7)*1.30066667
  const impact=u>=.53
  const score=impact?e.score:events[k-1]?.score||[0,0]
  $('score').textContent='第 '+e.round+' 局　 '+score.join(' : ')
@@ -170,7 +182,24 @@ function draw(d,t){
  const prev=C
  C=$('ring').getContext('2d')
  try{
-  C.setTransform(2,0,0,2,0,0);C.clearRect(0,0,720,360);stadium()
+  C.setTransform(2,0,0,2,0,0);C.clearRect(0,0,720,360)
+  if(delay&&ms<delay){
+   const i=e.spirits[0]
+   if(scene.key!==start+':'+k){
+    scene={key:start+':'+k,actor:d.players[i].id,rival:d.players[1-i].id,side:i,start:0,duration:3000,title:'4X 幻獸覺醒'}
+    if(ms<500)sound(130,950,.8,.14,'triangle')
+   }
+   for(let j=0;j<2;j++){const h=$('hp'+j);h.max=base[j];h.value=e.rpm[j]}
+   if(!dual){spiritScene(ms*3000/delay,scene);return}
+   const progress=ms/delay
+   if(progress>.19&&!scene.roar){scene.roar=true;sound(90,350,1.25,.17);sound(430,2400,1.1,.2,'air')}
+   if(progress>.62&&!scene.hit){scene.hit=true;sound(175,32,.7,.34);sound(3400,85,.64,.33,'air')}
+  }
+  stadium()
+  if(delay&&ms>=delay&&!reduced){
+   const zoom=1+.24*Math.sin(Math.PI*u)**4
+   C.translate(360,180);C.scale(zoom,zoom);C.translate(-360,-180)
+  }
   const angle=t-start,spread=Math.abs(u-.53)*315
   for(let i=0;i<2;i++){
    const side=i?1:-1,loss=impact&&e.type&&i!==e.winner
@@ -187,9 +216,15 @@ function draw(d,t){
   }
   if(dual&&elapsed-e.offset<delay){
    const f=Math.max(0,(elapsed-e.offset)/delay)
-   const approach=Math.min(1,f/.62),flare=Math.sin(Math.PI*Math.max(0,(f-.62)/.38))
+   const approach=reduced?1:1-(1-Math.min(1,f/.62))**2,flare=reduced?.32:Math.sin(Math.PI*Math.max(0,(f-.62)/.38))
    C.save()
    C.fillStyle='#020921bb';C.fillRect(0,0,720,360)
+   if(!reduced){
+    C.translate(flare*Math.sin(ms*.05)*6,flare*Math.cos(ms*.08)*4)
+    C.strokeStyle='#fff1a5';C.lineWidth=5;C.globalAlpha=flare
+    C.beginPath();C.arc(360,180,Math.max(0,f-.62)*980,0,T);C.stroke()
+    C.globalAlpha=1
+   }
    for(const i of [0,1]){
     const sign=i?1:-1,color=i?'#ff4285':'#25efff'
     C.save();C.translate(360,180);C.scale(sign,1)
@@ -199,7 +234,16 @@ function draw(d,t){
      C.quadraticCurveTo(160,j*18+Math.sin(f*12+j)*16,190*(1-approach),j*3);C.stroke()
     }
     C.restore()
-    spiritPortrait(C,d.players[i].id,360+sign*(225-70*approach),175,294,false)
+    const x=360+sign*(242-85*approach)
+    C.save();C.globalAlpha=.94;C.fillStyle=color
+    if(!reduced)for(let j=0;j<30;j++){
+     const q=(j*.618+f*1.6)%1
+     C.fillRect(x+120*Math.cos(j*2.4),350-q*350,2,3+9*q)
+    }
+    C.restore()
+    spiritPortrait(C,d.players[i].id,x,165,180+114*approach,false)
+    C.save();C.font='italic 900 24px system-ui';C.fillStyle=color;C.textAlign='center'
+    C.fillText(models[d.players[i].id][0],x,335,242);C.restore()
    }
    C.translate(360,180)
    const radius=18+approach*20+flare*155
@@ -211,7 +255,7 @@ function draw(d,t){
     for(let j=0;j<32;j++){C.rotate(T/32);C.beginPath();C.moveTo(radius*.33,0);C.lineTo(radius*(j%2?.86:1.45),5);C.stroke()}
    }
    C.restore()
-  }else if(elapsed-e.offset<delay)for(const i of e.spirits)spiritPortrait(C,d.players[i].id,i?520:200,175,310,false)
+  }
  }finally{C=prev}
 }
 let frameTime=0

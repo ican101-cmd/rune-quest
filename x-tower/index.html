@@ -1523,6 +1523,7 @@ async function showCard(gold){
  ctx.clearRect(0,0,480,480);spiritPortrait(ctx,s.id,240,240,480,gold)
 }
 function spiritScene(t,a=awakening){
+ const id=a.actor??s.id,other=a.rival??enemy,right=a.side===1
  const ms=Math.max(0,t-a.start)
  if(ms>=a.duration){
   if(a!==awakening)return false
@@ -1534,15 +1535,16 @@ function spiritScene(t,a=awakening){
  const rise=cap((u-.72)/.88),strike=cap((u-1.95)/.45)**3,fade=cap((3-u)/.6)
  const col=a.gold?'#ffcf42':'#71efff',x=178+strike*306,y=255-strike*61
  if(!a.roar&&u>=.8){
-  a.roar=true;sound(940,110,.95,.32,'air');sound(162+spirits[s.id]*3,45,.85,.1,'sawtooth')
+  a.roar=true;sound(940,110,.95,.32,'air');sound(162+spirits[id]*3,45,.85,.1,'sawtooth')
   if(a.gold)[660,880,1320].forEach((v,i)=>sound(v,v,.7,.09,'sine',i*.14))
  }
  if(!a.hit&&u>=2.4){a.hit=true;sound(160,32,.5,.32);sound(3200,120,.55,.3,'air')}
  C.save()
  if(a.hit&&!reduced)C.translate(6*fade*Math.sin(ms*.08),4*fade*Math.cos(ms*.05))
  stadium();C.fillStyle='rgba(0,5,24,'+.79*cap(u/.4)*fade+')';C.fillRect(0,0,720,360)
- topDraw(enemy,572,182,58,-u*5,0,.84,0,-1,1)
- topDraw(s.id,x,y,62,u*4,rank(),.84,matchSkin,-1,0)
+ topDraw(other,right?148:572,182,58,-u*5,0,.84,0,-1,right?0:1)
+ topDraw(id,right?720-x:x,y,62,u*4,a.actor==null?rank():0,.84,a.actor==null?matchSkin:0,-1,right?1:0)
+ if(right){C.translate(720,0);C.scale(-1,1)}
  C.globalCompositeOperation='screen'
  let glow=C.createRadialGradient(x,y,0,x,y,130)
  glow.addColorStop(0,'white');glow.addColorStop(.28,col);glow.addColorStop(1,'#000')
@@ -1554,7 +1556,7 @@ function spiritScene(t,a=awakening){
  }
  if(rise){
   C.globalAlpha=.95*fade
-  spiritPortrait(C,s.id,x+68*rise,y-103*rise+44*strike,295*rise,a.gold)
+  spiritPortrait(C,id,x+68*rise,y-103*rise+44*strike,295*rise,a.gold)
   for(let i=0;i<42;i++){
    const q=(i*.618+u*.54)%1,b=i*2.4
    C.fillStyle=i%3?col:'#fff';C.fillRect(x+Math.cos(b)*q*220,y-240*q,2,3+q*7)
@@ -1564,10 +1566,11 @@ function spiritScene(t,a=awakening){
    C.globalAlpha=fade**6*.72;C.fillStyle=col;C.fillRect(0,0,720,360)
   }
  }
+ if(right){C.translate(720,0);C.scale(-1,1)}
  C.globalCompositeOperation='source-over';C.globalAlpha=cap(u*3)*fade
  C.font='italic 900 43px system-ui';C.fillStyle=col;C.strokeStyle='#040c25';C.lineWidth=8
- C.strokeText(a.title,421,86);C.fillText(a.title,421,86)
- C.font='bold 25px system-ui';C.fillStyle='white';C.fillText(deckName(s.id),420,124,285)
+ C.strokeText(a.title,right?25:421,86);C.fillText(a.title,right?25:421,86)
+ C.font='bold 25px system-ui';C.fillStyle='white';C.fillText(a.actor==null?deckName(id):models[id][0],right?26:420,124,285)
  C.restore();return true
 }
 
@@ -2108,4 +2111,20 @@ function cosmos(){
  for(let i=0;i<160;i++){C.fillStyle=i%4?'#d8dfff':'#ffd25c';C.fillRect(i*179%720,i*127%360,1+i%3,1+i%3)}
 }
 
-profiles();requestAnimationFrame(frame)</script><script src="qr.js"></script><script src="duel.js?v=cloud2"></script></html>
+const soloHome=home
+let duelLoading
+home=function(){
+ soloHome()
+ if(phase!=='home')return
+ $('panel').insertAdjacentHTML('beforeend','<button id="vsEntry" style="width:100%;margin-top:8px;background:linear-gradient(105deg,#143e7d,#472987);border-color:#63eaff">⚔　好友對戰　·　1 VS 1</button>')
+ const ctl=$('vsEntry')
+ ctl.onclick=async()=>{
+  ctl.disabled=true;ctl.textContent='正在開啟對戰…'
+  try{
+   await (duelLoading??=import('./duel.js?v=cloud3'))
+   if(ctl.isConnected)window.launchDuel()
+  }catch{duelLoading=null;ctl.disabled=false;ctl.textContent='連線失敗，點此重試'}
+ }
+ if(/^#join=\d{6}$/.test(location.hash)||localStorage.getItem(key+'-vsRoom'))ctl.click()
+}
+profiles();requestAnimationFrame(frame)</script></html>
