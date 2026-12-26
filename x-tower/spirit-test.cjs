@@ -12,3 +12,10 @@ for(let n=0;n<1000;n++){
  if(r.fight.events.some(e=>e.spirits.length===2))dual++
 }
 console.log({dual})
+const {spiritStrike}=require('./server.cjs')
+assert.deepEqual(spiritStrike([300,600],[2000,5000],[0]).after,[300,100])
+assert.deepEqual(spiritStrike([300,600],[2000,5000],[1]).after,[100,600])
+assert.deepEqual(spiritStrike([300,600],[2000,5000],[0,1]).after,[200,350])
+assert.equal(spiritStrike([100,250],[2000,5000],[0,1]).draw,true)
+assert.equal(spiritStrike([300,500],[2000,5000],[0]).ko,true)
+assert.deepEqual(spiritStrike([300,600],[2000,5000],[]).damage,[0,0])

@@ -155,7 +155,7 @@ function show(d){
   }
   if(f==='fight'){
    for(const i of new Set(d.fight.events.flatMap(x=>x.spirits)))loadSpirit(ps[i].id)
-   screen(cards(d)+'<h2 id="score"></h2><canvas id="ring" width="1440" height="720"></canvas><div class="twins"><progress id="hp0"></progress><progress id="hp1"></progress></div><b id="move"></b>')
+   screen(cards(d)+'<h2 id="duelScore"></h2><canvas id="ring" width="1440" height="720"></canvas><div class="twins"><progress id="duelHp0"></progress><progress id="duelHp1"></progress></div><b id="move"></b>')
   }
   if(f==='result'){
    const win=d.fight.winner===me,h=stats()
@@ -174,10 +174,13 @@ function draw(d,t){
  const dual=e.spirits.length===2,delay=e.duration-(e.type?2300:850),ms=elapsed-e.offset
  const raw=Math.max(0,Math.min(1,(elapsed-e.offset-delay)/(e.duration-delay)))
  const u=!delay||reduced?raw:raw<.36?raw*1.25:raw<.7?.45+(raw-.36)*.47:.6098+(raw-.7)*1.30066667
- const impact=u>=.53
+ const age=ms-(dual?delay*.62:delay*.8)
+ const impact=e.ko?age>=0:u>=.53
+ const burst=()=>e.damage?.forEach((v,j)=>flashDamage($('duelHp'+j),e.rpm[j],v,age,j))
  const score=impact?e.score:events[k-1]?.score||[0,0]
- $('score').textContent='第 '+e.round+' 局　 '+score.join(' : ')
+ $('duelScore').textContent='第 '+e.round+' 局　 '+score.join(' : ')
  $('move').textContent=elapsed<0?'準備發射！':elapsed-e.offset<delay?(dual?'✦ 雙幻獸對決 ✦':'✦ 4X 幻獸覺醒'):impact&&e.type?d.players[e.winner].name+'　'+e.type+' +'+points[e.type]:e.avoid?'敏捷閃躲':e.boost?'強力衝擊':'高速交鋒'
+ if(e.ko&&impact)$('move').textContent=e.draw?'雙方停轉　平手重發！':'幻獸終結　'+d.players[e.winner].name+' +1'
  if(impact&&lastSound!==start+':'+k){lastSound=start+':'+k;sound(e.type?350:180,45,.22,.12,'air')}
  const prev=C
  C=$('ring').getContext('2d')
@@ -189,8 +192,8 @@ function draw(d,t){
     scene={key:start+':'+k,actor:d.players[i].id,rival:d.players[1-i].id,side:i,start:0,duration:3000,title:'4X 幻獸覺醒'}
     if(ms<500)sound(130,950,.8,.14,'triangle')
    }
-   for(let j=0;j<2;j++){const h=$('hp'+j);h.max=base[j];h.value=e.rpm[j]}
-   if(!dual){spiritScene(ms*3000/delay,scene);return}
+   for(let j=0;j<2;j++){const h=$('duelHp'+j);h.max=base[j];h.value=e.rpm[j]}
+   if(!dual){scene.struck=!!e.damage;spiritScene(ms*3000/delay,scene);burst();return}
    const progress=ms/delay
    if(progress>.19&&!scene.roar){scene.roar=true;sound(90,350,1.25,.17);sound(430,2400,1.1,.2,'air')}
    if(progress>.62&&!scene.hit){scene.hit=true;sound(175,32,.7,.34);sound(3400,85,.64,.33,'air')}
@@ -203,12 +206,12 @@ function draw(d,t){
   const angle=t-start,spread=Math.abs(u-.53)*315
   for(let i=0;i<2;i++){
    const side=i?1:-1,loss=impact&&e.type&&i!==e.winner
-   const h=$('hp'+i);h.max=base[i];h.value=impact?e.next[i]:e.rpm[i]
-   const dist=65+spread+(loss?(u-.53)*385:0)
+   const h=$('duelHp'+i);h.max=base[i];h.value=impact?e.next[i]:(e.after||e.rpm)[i];h.style.filter=h.style.outline=""
+   const dist=e.ko?145+(!reduced&&!e.next[i]?130*(1-(1-raw)**3):0):65+spread+(loss?(u-.53)*385:0)
    const y=180+side*(e.avoid?85:Math.sin(angle*.005)*Math.min(85,spread))
    topDraw(d.players[i].id,360+side*dist,y,66,side*angle*(e.type?.004:.013),0,.88,0,-1,i)
   }
-  if(impact&&!e.avoid&&u<.81){
+  if(!e.ko&&impact&&!e.avoid&&u<.81){
    C.save();C.translate(360,180);C.strokeStyle='#ffe389';C.shadowColor='#ff7400';C.shadowBlur=18
    C.lineWidth=5;C.globalAlpha=(.81-u)/.28
    for(let j=0;j<24;j++){C.rotate(T/24);C.beginPath();C.moveTo(12,0);C.lineTo(34+(u-.53)*(j%2?500:850),3);C.stroke()}
@@ -234,7 +237,7 @@ function draw(d,t){
      C.quadraticCurveTo(160,j*18+Math.sin(f*12+j)*16,190*(1-approach),j*3);C.stroke()
     }
     C.restore()
-    const x=360+sign*(242-85*approach)
+    const x=360+sign*(242-85*approach+flare*72)
     C.save();C.globalAlpha=.94;C.fillStyle=color
     if(!reduced)for(let j=0;j<30;j++){
      const q=(j*.618+f*1.6)%1
@@ -242,6 +245,7 @@ function draw(d,t){
     }
     C.restore()
     spiritPortrait(C,d.players[i].id,x,165,180+114*approach,false)
+    if(e.damage&&age>=0)topDraw(d.players[i].id,x,259,48,(i?1:-1)*age*.006,0,.84,0,-1,i)
     C.save();C.font='italic 900 24px system-ui';C.fillStyle=color;C.textAlign='center'
     C.fillText(models[d.players[i].id][0],x,335,242);C.restore()
    }
@@ -256,6 +260,7 @@ function draw(d,t){
    }
    C.restore()
   }
+  if(age<=1050&&(!impact||e.ko))burst()
  }finally{C=prev}
 }
 let frameTime=0

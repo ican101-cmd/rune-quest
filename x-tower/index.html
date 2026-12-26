@@ -1524,6 +1524,19 @@ async function showCard(gold){
  }
  ctx.clearRect(0,0,480,480);spiritPortrait(ctx,s.id,240,240,480,gold)
 }
+function flashDamage(bar,old,amount,age,i){
+ if(!amount||age<0)return
+ const u=reduced?1:Math.min(1,age/340)
+ bar.value=old-Math.round(amount*(1-(1-u)**3))
+ bar.style.filter=age<310?'drop-shadow(0 0 6px red) brightness(1.6)':''
+ bar.style.outline=age<310?'3px solid #ff384d':''
+ if(age>1050)return
+ C.save();C.setTransform(2,0,0,2,0,0)
+ C.font='900 36px system-ui';C.textAlign='center';C.lineWidth=7
+ C.strokeStyle='#25091b';C.fillStyle='#ff6b73'
+ const x=i?553:167,y=151-(reduced?0:Math.min(1,age/680)*62),label='−'+amount+' RPM'
+ C.strokeText(label,x,y);C.fillText(label,x,y);C.restore()
+}
 function spiritScene(t,a=awakening){
  const id=a.actor??s.id,other=a.rival??enemy,right=a.side===1
  const ms=Math.max(0,t-a.start)
@@ -1544,7 +1557,8 @@ function spiritScene(t,a=awakening){
  C.save()
  if(a.hit&&!reduced)C.translate(6*fade*Math.sin(ms*.08),4*fade*Math.cos(ms*.05))
  stadium();C.fillStyle='rgba(0,5,24,'+.79*cap(u/.4)*fade+')';C.fillRect(0,0,720,360)
- topDraw(other,right?148:572,182,58,-u*5,0,.84,0,-1,right?0:1)
+ const kick=reduced||!a.struck?0:56*Math.sin(Math.PI*.65*cap((u-2.4)/.6))
+ topDraw(other,right?148-kick:572+kick,182,58,-u*5,0,.84,0,-1,right?0:1)
  topDraw(id,right?720-x:x,y,62,u*4,a.actor==null?rank():0,.84,a.actor==null?matchSkin:0,-1,right?1:0)
  if(right){C.translate(720,0);C.scale(-1,1)}
  C.globalCompositeOperation='screen'
@@ -1588,7 +1602,7 @@ function battle(){
  spinUp();hud();next()
 }
 function next(){
- impact=false;summon();planImpact(awakening.show||clock+(round===0?1050:750)*.62<awakening.until)
+ impact=false;summon();if(awakening.show)return;planImpact(clock+(round===0?1050:750)*.62<awakening.until)
 }
 function planImpact(powered){
  action=collide([s.id,enemy],hp,R,base,powered);action.powered=powered;who=action.first;miss=action.avoid;hit=action.cost[1-who]
@@ -1763,7 +1777,23 @@ function cinematic(t){
 }
 
 function fight(t){
- if(awakening.show&&spiritScene(t))return
+ if(awakening.show){
+  const a=awakening,age=t-a.start-(reduced?400:2400)
+  if(age>=0&&!a.struck){
+   a.struck=true;a.before=hp[1];a.damage=Math.min(hp[1],Math.round(base[1]/10))
+   hp[1]-=a.damage;hud()
+   $('call').textContent='幻獸必殺　−'+a.damage+' RPM'
+  }
+  const showing=spiritScene(t)
+  if(a.struck)flashDamage($('hp1'),a.before,a.damage,age,1)
+  if(showing)return
+  if(hp[1]===0){
+   action={winner:0,first:0,type:'旋轉',cost:[0,0],avoid:false}
+   who=0;miss=false;hit=a.damage
+   clock=t-(round===0?1050:750)*.62
+   clash(t)
+  }else planImpact(true)
+ }
  const duration=round===0?1050:750
  let u=Math.max(0,t-clock)/duration
  if(victoryClip){
@@ -2145,7 +2175,7 @@ home=function(){
  ctl.onclick=async()=>{
   ctl.disabled=true;ctl.textContent='正在開啟對戰…'
   try{
-   await (duelLoading??=import('./duel.js?v=cloud3'))
+   await (duelLoading??=import('./duel.js?v=cloud4'))
    if(ctl.isConnected)window.launchDuel()
   }catch{duelLoading=null;ctl.disabled=false;ctl.textContent='連線失敗，點此重試'}
  }

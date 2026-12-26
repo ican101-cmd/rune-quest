@@ -23,6 +23,12 @@ function pick(r,p,d){
  const [level,rpm]=r.fair?[15,5000]:growth(d.id,Math.min(5000,d.xp))
  Object.assign(p,{id:d.id,rpm,level,ready:false})
 }
+function spiritStrike(rpm,base,spirits){
+ const damage=rpm.map((v,i)=>spirits.includes(1-i)?Math.min(v,Math.round(base[i]/(spirits.length===2?20:10))):0)
+ const after=rpm.map((v,i)=>v-damage[i])
+ const ko=after.includes(0),draw=ko&&after[0]===after[1]
+ return {damage,after,ko,draw}
+}
 function duelChance(grade,gap,ratio,decider){
  return Math.min(70,[55,40,30,20,10,5][grade]+(gap>=3?15:gap===2?10:0)+(ratio<.2?5:0)+(decider?15:0))
 }
@@ -53,11 +59,13 @@ function battle(r,t){
      }
     })
    }
-   const hit=collide(ids,rpm,random,base,powered)
-   const next=rpm.map((v,i)=>Math.max(0,v-hit.cost[i]))
+   const {damage,after,ko,draw}=spiritStrike(rpm,base,spirits)
+   const winner=after[0]>0?0:1
+   const hit=ko?{type:draw?'平手':'旋轉',winner:draw?null:winner,first:winner,cost:[0,0],avoid:false}:collide(ids,after,random,base,powered)
+   const next=after.map((v,i)=>Math.max(0,v-hit.cost[i]))
    const duration=(spirits.length===2?3400:spirits.length?3000:0)+(hit.type?2300:850)
-   if(hit.type){score[hit.winner]+=points[hit.type];next[1-hit.winner]=0}
-   events.push({...hit,round,offset,duration,spirits,rpm,next,score:score.slice()})
+   if(hit.type&&!draw){score[hit.winner]+=points[hit.type];next[1-hit.winner]=0}
+   events.push({...hit,...(spirits.length?{damage,after,ko,draw}:{}),round,offset,duration,spirits,rpm,next,score:score.slice()})
    offset+=duration
    if(hit.type)break
    rpm=next
@@ -160,4 +168,4 @@ const server=http.createServer(async(req,res)=>{
  stream.on('error',()=>{res.writeHead(404);res.end()}).pipe(res)
 })
 if(require.main===module)server.listen(port,'0.0.0.0',()=>console.log('http://localhost:'+port+'   http://'+lan+':'+port))
-module.exports={handle,server,duelChance,battle}
+module.exports={spiritStrike,handle,server,duelChance,battle}
