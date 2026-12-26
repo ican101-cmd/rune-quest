@@ -262,6 +262,7 @@ html.simple #energy .thumb{animation:none!important}
 .duelTops strong{color:#ffdf80;font-style:italic}
 .duelTops b{font-size:clamp(13px,3.5vw,17px);display:block}
 .duelTops small{color:#ffdf80}
+#player.laureate .face{border-color:#ffe27b;box-shadow:0 0 0 2px #976015,0 0 13px #ffbf41}
 </style>
 <main><header><h1>戰鬥陀螺9X9高塔</h1><div id="player"></div><span id="wins"></span><button id="sound" aria-label="遊戲總音量"></button><button id="settings" aria-haspopup="dialog">⚙ 設定</button></header><progress hidden style="width:100%;height:4px" id="artProgress" aria-label="載入陀螺圖片"></progress><button id="retryTexture" hidden onclick="retryTextures()">貼圖未載入 · 重新連線</button>
 <div id="stage"><div id="pilot"></div><div id="hud" class="row"><div class="side"><span id="me"></span><progress id="hp0" max="100"></progress></div><i>VS</i><div class="side"><span id="cpu"></span><progress id="hp1" max="100"></progress></div></div><canvas id="arena" width="1440" height="720"></canvas><div id="call" aria-live="polite"></div></div>
@@ -961,6 +962,7 @@ function view(name,html,call='',nav=true){
  const picking=name==='choose'||name==='profiles'
  $('sound').hidden=name==='profiles'
  $('player').innerHTML=picking?'':face(s.player)+slot+' · '+cast[s.player]
+ $('player').classList.toggle('laureate',!!(s.crown||s.peak===100||s.cleared===100))
  $('player').style.setProperty('--accent',tones[s.player]||'#fff')
  document.querySelector('h1').hidden=!picking
  $('wins').hidden=picking
@@ -1608,6 +1610,7 @@ function finishRound(){
  if(Math.max(...score)<4){battle();return}
  const f=finale.floor
  view('result',(awakening.title?'<strong style=color:#ffe480>✦ '+awakening.title+(active().awake===1?' · 首次解鎖幻獸卡！':' · 第 '+active().awake+' 次')+'</strong>':'')+(finale.daily?'<b>今日任務 🪙 +'+finale.daily+'</b>':'')+aftermath(f)+'<h2>'+(won?f===100?'世界冠軍！':'晉級成功！':'再接再厲！')+'</h2>'+(won?'<div style="color:#7fffe1;font-weight:bold">'+finale.xpText+'</div>':'')+(finale.reward?'<strong style="color:#ffdd68">🪙 首次通關 +'+finale.reward.toLocaleString('en-US')+'</strong>':'')+'<p>'+score.join(' 比 ')+'　·　'+(won?f===100?'完成 100 層':f%10===0?'獲得徽章與限定色 · 前往 '+floor()+' F':'前往 '+floor()+' F':'保留本層，回訓練場提升轉速')+'</p>'+(finale.newItem?btn('🔓 '+battleName(enemy)+'　🪙 '+price[enemy]+' · 查看商品','fullShop();product('+enemy+')'):'')+btn(won?f===100?'回到高塔':'挑戰下一層':'再次挑戰',won?f===100?'ascent()':f%10===0?'advanceTower()':'meet()':'meet()',true)+btn('回基地','home()')+btn('回訓練場','train()'),f+' F　◆　'+battleName(won?s.id:enemy)+' 勝出')
+ if(finale.firstCrown){finale.firstCrown=false;playCrown()}
 }
 let finale
 function awardTowerXP(player,f,grade){
@@ -1623,6 +1626,7 @@ function beginFinale(t){
  const pre=hp.map((v,i)=>Math.min(base[i],v+action.cost[i]))
  finale={newItem:who===0&&!unlocked(enemy),time:t,angle:turnAngle+T*.49,floor:floor(),spin:pre.map((v,i)=>t*(.007+.008*v/base[i]))}
  won=who===0
+ finale.firstCrown=won&&finale.floor===100&&s.cleared<100&&!s.crown&&s.peak!==100
  const k=guardIndex(finale.floor),prev=s.duels[k]
  s.duels[k]={floor:finale.floor,win:won,score:score.slice(),rpm:growth()[1],id:s.id,losses:won?0:1+(prev?.floor===finale.floor?prev.losses:0)}
  const player=active()
@@ -1637,6 +1641,9 @@ function beginFinale(t){
    s.gold+=finale.reward
    s.rewardFloor=s.cleared
   }
+ }
+ if(won&&finale.floor===100&&!s.crown&&finale.firstCrown){
+  s.crown=crownRecord(s.id)
  }
  const headerBeforeResult=$("wins").textContent
  save()
@@ -1882,6 +1889,8 @@ function readGame(text){
  if(int(d.peak,100))next.peak=d.peak
  for(const k of ['music','simple'])if(typeof d[k]==='boolean')next[k]=d[k]
  if(obj(d.daily)&&typeof d.daily.date==='string'&&int(d.daily.done,15)&&int(d.daily.chain))next.daily={date:d.daily.date,done:d.daily.done,chain:d.daily.chain}
+ const c=d.crown
+ if(obj(c)&&int(c.id,99)&&next.bag[c.id]&&int(c.wins)&&int(c.correct)&&typeof c.name==='string')next.crown={id:c.id,name:c.name.slice(0,12),wins:c.wins,correct:c.correct}
  if(typeof d.nickname==='string')next.nickname=d.nickname.slice(0,8)
  return next
 }
@@ -2111,12 +2120,25 @@ function cosmos(){
  for(let i=0;i<160;i++){C.fillStyle=i%4?'#d8dfff':'#ffd25c';C.fillRect(i*179%720,i*127%360,1+i%3,1+i%3)}
 }
 
+function crownRecord(id){
+ return {id,name:s.nickname||cast[s.player],wins:Object.values(s.bag).reduce((n,v)=>n+v.wins,0),correct:Object.values(s.history).reduce((n,v)=>n+v.ok,0)}
+}
+async function playCrown(){
+ if(document.querySelector('#laurel'))return
+ const box=document.createElement('dialog')
+ box.id='laurel';box.innerHTML='<p>星光加冕…</p><button>跳過</button>'
+ document.body.append(box);box.onclose=()=>box.remove();box.querySelector('button').onclick=()=>box.close();box.showModal()
+ const last=s.duels[9],record=s.crown||crownRecord(last?.win&&last.floor===100?last.id:s.id??2)
+ try{const film=await import('./crown.js?v=1');if(box.open)film.play(box,record,s.player)}
+ catch{box.close();popup('冠軍回憶','載入失敗，請從基地再試一次。')}
+}
 const soloHome=home
 let duelLoading
 home=function(){
  soloHome()
  if(phase!=='home')return
  $('panel').insertAdjacentHTML('beforeend','<button id="vsEntry" style="width:100%;margin-top:8px;background:linear-gradient(105deg,#143e7d,#472987);border-color:#63eaff">⚔　好友對戰　·　1 VS 1</button>')
+ if(s.crown||s.peak===100||s.cleared===100)$('panel').insertAdjacentHTML('beforeend',btn('🏆 冠軍回憶','playCrown()'))
  const ctl=$('vsEntry')
  ctl.onclick=async()=>{
   ctl.disabled=true;ctl.textContent='正在開啟對戰…'
