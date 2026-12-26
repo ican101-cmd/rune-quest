@@ -1942,8 +1942,10 @@ function developerOptions(){
   <small id="nextFloor"></small>
   <label style="display:flex;align-items:center"><input type="checkbox" id="winSpirit" style="width:23px;height:23px;accent-color:#29bd88" >每回合致勝前播放 4X 幻獸</label>
   <small>我方致勝一擊前播放，包含最後一回合。僅供觀看，不增加戰力或收藏次數。</small><small>只修改此玩家。跳關不補發金幣，已擁有的陀螺會保留。</small>
+  <button type="button" id="previewCrown">🎬 100 樓破關動畫展示</button>
   <small role="alert" id="editError"></small><button class="primary">儲存變更</button></form>`)
   const edit=$('editProgress'),floorInput=$('editFloor')
+  $('previewCrown').onclick=()=>playCrown(true)
   floorInput.oninput=()=>{
    const f=Number(floorInput.value)
    $('nextFloor').textContent=!floorInput.value||!floorInput.validity.valid||f>100?'':f===100?'🏆 已登頂':'下一關為第 '+(f+1)+' 層'
@@ -2123,14 +2125,14 @@ function cosmos(){
 function crownRecord(id){
  return {id,name:s.nickname||cast[s.player],wins:Object.values(s.bag).reduce((n,v)=>n+v.wins,0),correct:Object.values(s.history).reduce((n,v)=>n+v.ok,0)}
 }
-async function playCrown(){
+async function playCrown(preview=false){
  if(document.querySelector('#laurel'))return
  const box=document.createElement('dialog')
  box.id='laurel';box.innerHTML='<p>星光加冕…</p><button>跳過</button>'
  document.body.append(box);box.onclose=()=>box.remove();box.querySelector('button').onclick=()=>box.close();box.showModal()
- const last=s.duels[9],record=s.crown||crownRecord(last?.win&&last.floor===100?last.id:s.id??2)
+ const last=s.duels[9],record=preview?crownRecord(s.id??2):s.crown||crownRecord(last?.win&&last.floor===100?last.id:s.id??2)
  try{const film=await import('./crown.js?v=1');if(box.open)film.play(box,record,s.player)}
- catch{box.close();popup('冠軍回憶','載入失敗，請從基地再試一次。')}
+ catch{if(preview){box.querySelector("p").textContent="載入失敗，請關閉後重試。";return}box.close();popup('冠軍回憶','載入失敗，請從基地再試一次。')}
 }
 const soloHome=home
 let duelLoading
