@@ -244,7 +244,7 @@ function draw(d,t){
      C.fillRect(x+120*Math.cos(j*2.4),350-q*350,2,3+9*q)
     }
     C.restore()
-    spiritPortrait(C,d.players[i].id,x,165,180+114*approach,false)
+    spiritPortrait(C,d.players[i].id,x,165,180+114*approach,false,i)
     if(e.damage&&age>=0)topDraw(d.players[i].id,x,259,48,(i?1:-1)*age*.006,0,.84,0,-1,i)
     C.save();C.font='italic 900 24px system-ui';C.fillStyle=color;C.textAlign='center'
     C.fillText(models[d.players[i].id][0],x,335,242);C.restore()
